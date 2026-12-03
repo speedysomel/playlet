@@ -5,6 +5,10 @@
 <context>
     <name>default</name>
     <message>
+        <source>Library</source>
+        <translation>Bibliothek</translation>
+    </message>
+    <message>
         <source>Login</source>
         <translation>Einloggen</translation>
     </message>

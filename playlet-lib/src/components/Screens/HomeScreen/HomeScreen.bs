@@ -24,7 +24,12 @@ function OnNodeReady()
 end function
 
 function OnHomeLayoutChange() as void
-    m.rowList.feeds = HomeScreenUtils.GetFeed(m.top.feedFile, m.preferences)
+    ' the saved home layout only applies to the home screen
+    layoutSource = {}
+    if m.top.useHomeLayout
+        layoutSource = m.preferences
+    end if
+    m.rowList.feeds = HomeScreenUtils.GetFeed(m.top.feedFile, layoutSource)
 end function
 
 function OnFocusChange() as void

@@ -558,6 +558,8 @@ function ActivateButton(index as integer) as void
         OpenCurrentChannel()
     else if index = PlayerCoordinatorLogic.PlayerButton.Like
         ToggleLike()
+    else if index = PlayerCoordinatorLogic.PlayerButton.Subscribe
+        ToggleSubscription()
     end if
     SyncFocus()
 end function
@@ -590,6 +592,60 @@ function ToggleLike() as void
         buttonRow: m.buttonRow
     }
     JobSystem.QueueJob(m.top.jobQueue, Jobs.LikeJob, input, JobSystem.CreateCallback())
+end function
+
+' Query whether the current channel is subscribed, once the video metadata is available.
+function FetchPlayerSubscription() as void
+    ResetPlayerSubscription()
+    content = m.top.content
+    profile = m.top.profilesService.currentProfile
+    if content = invalid or profile = invalid or StringUtils.IsNullOrEmpty(content.authorId)
+        return
+    end if
+
+    input = {
+        channelView: m.subscriptionState
+        ucid: content.authorId
+        profile: profile
+        invidious: m.top.invidious
+    }
+    JobSystem.QueueJob(m.top.jobQueue, Jobs.FetchSubscriptionStatusJob, input, JobSystem.CreateCallback())
+end function
+
+function ResetPlayerSubscription() as void
+    if m.subscriptionState <> invalid
+        m.subscriptionState.unobserveField("isSubscribed")
+    end if
+    m.subscriptionState = CreateObject("roSGNode", "SubscriptionState")
+    m.subscriptionState.observeField("isSubscribed", FuncName(OnPlayerSubscriptionChange))
+    m.buttonRow.isSubscribed = false
+end function
+
+function OnPlayerSubscriptionChange() as void
+    m.buttonRow.isSubscribed = m.subscriptionState.isSubscribed
+end function
+
+function ToggleSubscription() as void
+    content = m.top.content
+    profile = m.top.profilesService.currentProfile
+    if content = invalid or StringUtils.IsNullOrEmpty(content.authorId)
+        return
+    end if
+    if profile = invalid
+        DialogUtils.ShowDialogEx({ title: "Inscrever-se", message: "Entre com uma conta para se inscrever em canais." })
+        return
+    end if
+    if m.subscriptionState = invalid
+        ResetPlayerSubscription()
+    end if
+    input = {
+        channelView: m.subscriptionState
+        invidious: m.top.invidious
+        ucid: content.authorId
+        subscribe: not m.buttonRow.isSubscribed
+        profile: profile
+    }
+    JobSystem.QueueJob(m.top.jobQueue, Jobs.SubscribeJob, input, JobSystem.CreateCallback())
 end function
 
 ' Push the focus state to the renderers. The button row highlights its focused button while the BUTTON tier
@@ -1171,6 +1227,7 @@ function StartVideoContentJob(videoContentNode as object)
 
     m.top.content = videoContentNode
     m.buttonRow.liked = false
+    ResetPlayerSubscription()
     m.top.content.ObserveField("title", FuncName(OnContentMetaChange))
     m.top.content.ObserveField("secondaryTitle", FuncName(OnContentMetaChange))
     UpdateOverlayMeta()
@@ -1212,6 +1269,7 @@ function OnVideoContentJobDone(event as object) as void
     end if
 
     LogInfo("VideoContentJob success, url=", content.url)
+    FetchPlayerSubscription()
 
     metadata = content.metadata
 
@@ -1583,6 +1641,9 @@ function OnClose() as void
         m.sponsorblock = invalid
     end if
     DismissErrorDialog()
+    if m.subscriptionState <> invalid
+        m.subscriptionState.unobserveField("isSubscribed")
+    end if
 
     parent = m.top.getParent()
     if parent <> invalid

@@ -51,11 +51,11 @@
                 itemComponentName="NavBarComponent"
                 focusFootprintBitmapUri=""
                 focusBitmapUri="pkg:/images/white.$$RES$$.9.png"
-                focusBitmapBlendColor="0xFF1C30FF"
+                focusBitmapBlendColor="0x7C4DFFFF"
                 vertFocusAnimationStyle="floatingFocus"
-                numRows="7"
+                numRows="9"
                 scrollSpeed="99999"
-                itemSpacing="[0, 16]"
+                itemSpacing="[0, 8]"
                 translation="[13, 150]">
             </MarkupList>
         </Rectangle>

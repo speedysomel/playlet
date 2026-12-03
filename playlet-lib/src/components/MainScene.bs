@@ -27,7 +27,7 @@ function SetScenePalette(scene as object) as void
         DialogFocusColor: "#CECECEFF"
         DialogFocusItemColor: "#202020FF"
         DialogSecondaryTextColor: "#EBEBEBFF"
-        DialogSecondaryItemColor: "#FF1C30FF"
+        DialogSecondaryItemColor: "#7C4DFFFF"
         DialogTextColor: "#EBEBEBFF"
     }
     scene.palette = palette

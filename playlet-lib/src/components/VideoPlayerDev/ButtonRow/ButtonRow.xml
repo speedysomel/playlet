@@ -18,6 +18,7 @@
         <field id="focusedIndex" type="integer" value="0" />
         <field id="playing" type="boolean" value="true" /> <!-- selects the play vs pause icon -->
         <field id="liked" type="boolean" value="false" />
+        <field id="isSubscribed" type="boolean" value="false" />
         <field id="buttonCount" type="integer" value="0" /> <!-- read-only: set in Init from m.buttons -->
         <!-- pulse the focused button's scale nudge (a press that couldn't move focus: Left/Right clamped at
              the row's ends, Up at the top tier). -->
@@ -40,6 +41,10 @@
             <VideoPlayerButton id="LikeButton"
                 iconUri="pkg:/images/icons/player/like.png"
                 iconUri2="pkg:/images/icons/player/liked.png" />
+            <!-- toggleState true = not subscribed, false = subscribed -->
+            <VideoPlayerButton id="SubscribeButton"
+                iconUri="pkg:/images/icons/player/subscribe.png"
+                iconUri2="pkg:/images/icons/player/subscribed.png" />
         </Group>
     </children>
 </component>

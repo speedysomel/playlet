@@ -37,6 +37,7 @@ namespace Locale
 
     @locale
     enum Feed
+        Library = "Library"
         Subscriptions = "Subscriptions"
         Recommended = "Recommended"
         Playlists = "Playlists"

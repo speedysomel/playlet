@@ -1,0 +1,4 @@
+function Init()
+    m.top.useHomeLayout = false
+    m.top.feedFile = "libpkg:/config/subscriptions_layout.yaml"
+end function

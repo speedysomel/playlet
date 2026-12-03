@@ -1,0 +1,6 @@
+<component name="SubscriptionState" extends="Node">
+    <!-- Per-video target for the subscription jobs, so a late result never lands on the next video. -->
+    <interface>
+        <field id="isSubscribed" type="boolean" alwaysNotify="true" />
+    </interface>
+</component>
