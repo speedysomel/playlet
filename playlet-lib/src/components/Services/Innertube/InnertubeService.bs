@@ -413,11 +413,11 @@ namespace InnertubeService
                 CollectChannelTabs(child, channels, seen, depth + 1)
             end for
         else if IsAssociativeArray(node)
-            tab = node["tabRenderer"]
-            if tab <> invalid
-                title = tab["title"]
+            tabData = node["tabRenderer"]
+            if tabData <> invalid
+                title = tabData["title"]
                 if IsString(title)
-                    AddChannel(ObjectUtils.Dig(tab, ["endpoint", "browseEndpoint", "browseId"]), title, channels, seen)
+                    AddChannel(ObjectUtils.Dig(tabData, ["endpoint", "browseEndpoint", "browseId"]), title, channels, seen)
                 end if
             end if
             for each key in node
