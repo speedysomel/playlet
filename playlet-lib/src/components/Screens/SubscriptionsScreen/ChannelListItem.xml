@@ -1,0 +1,13 @@
+<component name="ChannelListItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="OnContentSet" />
+        <field id="itemHasFocus" type="boolean" onChange="OnFocusPercent" />
+    </interface>
+    <children>
+        <Rectangle id="divider" width="270" height="1" translation="[5,-3]" color="0xFFFFFF66" visible="false" />
+        <CirclePoster id="avatar" width="40" height="40" translation="[8,5]" />
+        <Label id="nameLabel" width="215" height="50" translation="[60,0]" vertAlign="center" color="0xFFFFFFFF">
+            <Font role="font" uri="font:SystemFontFile" size="22" />
+        </Label>
+    </children>
+</component>

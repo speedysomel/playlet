@@ -1,0 +1,5 @@
+function Init()
+    m.top.useHomeLayout = false
+    m.top.shelfBrowseId = "FEtopics_movies"
+    m.top.feedFile = "libpkg:/config/movies_layout.yaml"
+end function

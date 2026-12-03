@@ -1,5 +1,7 @@
 import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
+import "pkg:/components/Services/Innertube/InnertubeService.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
+import "pkg:/source/utils/StringUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 @job("SubscriptionChannelsJob")
@@ -20,5 +22,79 @@ function ExecuteJob() as void
         return
     end if
 
-    input.screen.channels = channels
+    watched = {}
+    if input.profile.type = "youtube"
+        watched = CountWatchedChannels(auth)
+    end if
+
+    ' most watched first (up to 6), then everything else from A to Z
+    ranked = []
+    others = []
+    for each channel in channels
+        channel.views = ValidInt(watched[ValidString(channel.authorId)])
+        channel.sortName = LCase(ValidString(channel.author))
+        if channel.views > 0
+            ranked.push(channel)
+        else
+            others.push(channel)
+        end if
+    end for
+    ranked.SortBy("views", "r")
+    while ranked.Count() > 6
+        others.push(ranked.Pop())
+    end while
+    others.SortBy("sortName")
+    if others.Count() > 0 and ranked.Count() > 0
+        others[0].divider = true
+    end if
+    ordered = []
+    ordered.append(ranked)
+    ordered.append(others)
+    input.screen.channels = ordered
+
+    fetched = 0
+    for each channel in ordered
+        if JobIsCancelled() or fetched >= 60
+            exit for
+        end if
+        if StringUtils.IsNullOrEmpty(channel.thumb)
+            fetched += 1
+            thumb = InnertubeService.GetChannelAvatar(channel.authorId, JobGetCancellation())
+            if thumb <> ""
+                input.screen.avatar = { authorId: channel.authorId, thumb: thumb }
+            end if
+        end if
+    end for
+    JobSuccess()
+end function
+
+function CountWatchedChannels(auth as object) as object
+    counts = {}
+    options = { accessToken: auth.token }
+    if not StringUtils.IsNullOrEmpty(auth.activeIdentifyToken)
+        options.onBehalfOfUser = auth.activeIdentifyToken
+    end if
+    for page = 1 to 3
+        result = InnertubeService.GetWatchHistory(options)
+        if result.error <> invalid
+            exit for
+        end if
+        continuation = invalid
+        for each feed in result.feeds
+            if continuation = invalid
+                continuation = feed.continuation
+            end if
+            for each video in ValidArray(feed.items)
+                id = ValidString(video.authorId)
+                if id <> ""
+                    counts[id] = ValidInt(counts[id]) + 1
+                end if
+            end for
+        end for
+        if continuation = invalid
+            exit for
+        end if
+        options.continuation = continuation
+    end for
+    return counts
 end function

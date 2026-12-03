@@ -1,0 +1,34 @@
+import "pkg:/source/utils/Types.bs"
+
+function Init()
+    m.avatar = m.top.findNode("avatar")
+    m.nameLabel = m.top.findNode("nameLabel")
+    m.divider = m.top.findNode("divider")
+end function
+
+function OnContentSet() as void
+    if m.content <> invalid
+        m.content.unobserveFieldScoped("HDPosterUrl")
+    end if
+    m.content = m.top.itemContent
+    if m.content = invalid
+        return
+    end if
+    m.nameLabel.text = m.content.title
+    m.divider.visible = ValidBool(m.content.divider)
+    m.content.observeFieldScoped("HDPosterUrl", FuncName(OnAvatarChange))
+    OnAvatarChange()
+end function
+
+function OnAvatarChange() as void
+    uri = m.content.HDPosterUrl
+    if uri = ""
+        uri = "pkg:/images/icons/user.png"
+    end if
+    m.avatar.uri = uri
+end function
+
+function OnFocusPercent() as void
+    ' dark text over the light focus highlight
+    m.nameLabel.color = m.top.itemHasFocus ? "0x262626FF" : "0xFFFFFFFF"
+end function

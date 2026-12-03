@@ -1,0 +1,32 @@
+- title: Jogos em alta
+  id: g_hot
+  feedSources:
+    - id: inv_g_hot
+      title: Jogos em alta
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "gameplay em alta"
+        type: video
+
+- title: Trailers de jogos
+  id: g_new
+  feedSources:
+    - id: inv_g_new
+      title: Trailers de jogos
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "trailer de jogo novo"
+        type: video
+
+- title: Gameplay em português
+  id: g_br
+  feedSources:
+    - id: inv_g_br
+      title: Gameplay em português
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "gameplay pt br"
+        type: video

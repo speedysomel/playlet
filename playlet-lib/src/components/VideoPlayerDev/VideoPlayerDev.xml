@@ -121,6 +121,7 @@
                 itemComponentName="RowCell"
                 translation="[0,530]"
                 numRows="2"
+                vertFocusAnimationStyle="fixedFocus"
                 rowitemSize="[[350,196]]"
                 rowItemSpacing="[[25,0]]"
                 itemSize="[1280,326]"

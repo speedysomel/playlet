@@ -1,0 +1,5 @@
+function Init()
+    m.top.useHomeLayout = false
+    m.top.shelfBrowseId = "FEtopics_live"
+    m.top.feedFile = "libpkg:/config/live_layout.yaml"
+end function

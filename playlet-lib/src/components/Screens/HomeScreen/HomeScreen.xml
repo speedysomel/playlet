@@ -5,6 +5,8 @@
         <field id="preferences" type="node" bind="/Preferences" />
         <!-- account page whose shelves fill the screen; empty for plain feeds -->
         <field id="shelfBrowseId" type="string" value="FEwhat_to_watch" />
+        <!-- row of buttons above the content -->
+        <field id="headerActions" type="array" />
         <field id="useHomeLayout" type="boolean" value="true" />
         <field id="feedFile" type="string" value="libpkg:/config/default_home_layout.yaml" />
     </interface>
@@ -14,6 +16,7 @@
             id="rowList"
             translation="[0,50]"
             numRows="2"
+            vertFocusAnimationStyle="fixedFocus"
             rowitemSize="[[350,196]]"
             rowItemSpacing="[[25,0]]"
             itemSize="[1280,326]"

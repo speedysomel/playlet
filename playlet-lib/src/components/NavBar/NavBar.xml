@@ -6,6 +6,7 @@
         <field id="itemsList" type="node" bind="./ItemsList" />
         <field id="initialFocus" type="int" value="-1" />
         <field id="screenOffset" type="float" value="170" />
+        <function name="GoToScreen" />
     </interface>
 
     <children>
@@ -47,16 +48,16 @@
 
             <MarkupList
                 id="ItemsList"
-                itemSize="[190,50]"
+                itemSize="[190,44]"
                 itemComponentName="NavBarComponent"
                 focusFootprintBitmapUri=""
                 focusBitmapUri="pkg:/images/white.$$RES$$.9.png"
                 focusBitmapBlendColor="0x7C4DFFFF"
                 vertFocusAnimationStyle="floatingFocus"
-                numRows="10"
+                numRows="12"
                 scrollSpeed="99999"
                 itemSpacing="[0, 4]"
-                translation="[13, 135]">
+                translation="[13, 125]">
             </MarkupList>
         </Rectangle>
 

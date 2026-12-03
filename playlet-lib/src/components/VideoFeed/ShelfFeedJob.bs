@@ -28,6 +28,22 @@ function ExecuteJob() as void
     service = new Invidious.InvidiousService(input.invidious)
     instance = service.GetInstance()
 
+    if input.headerActions <> invalid and input.headerActions.Count() > 0
+        header = CreateObject("roSGNode", "FeedContentNode")
+        header.title = " "
+        header.feedSources = []
+        header.loadState = FeedLoadState.Loaded
+        for each button in input.headerActions
+            tile = header.createChild("ActionContentNode")
+            tile.title = button.title
+            tile.action = button.action
+            tile.color = button.color
+            tile.HDItemWidth = 250
+        end for
+        contentNode.appendChild(header)
+    end if
+
+    shelfRows = 0
     for each shelf in shelves
         row = CreateObject("roSGNode", "FeedContentNode")
         row.title = shelf.title
@@ -41,14 +57,18 @@ function ExecuteJob() as void
         end for
         if row.getChildCount() > 0
             contentNode.appendChild(row)
+            shelfRows += 1
         end if
     end for
 
-    hasShelves = contentNode.getChildCount() > 0
     for each feed in input.feeds
-        ' the shelves already hold the account recommendations
-        if hasShelves and feed.id = "recommended"
-            continue for
+        if input.browseId = "FEwhat_to_watch"
+            ' the account shelves replace the generic rows
+            if shelfRows > 0 and feed.id <> "subscriptions"
+                continue for
+            end if
+        else if shelfRows >= 3
+            exit for
         end if
         contentNode.appendChild(CreateLazyRow(feed))
     end for
@@ -66,7 +86,7 @@ end function
 
 function LoadShelves(input as object) as object
     profile = input.profile
-    if profile = invalid or profile.type <> "youtube"
+    if input.browseId = "" or input.browseId = "none" or profile = invalid or profile.type <> "youtube"
         return []
     end if
 
@@ -95,6 +115,7 @@ end function
 
 function CreateLazyRow(feed as object) as object
     row = CreateObject("roSGNode", "FeedContentNode")
+    row.id = ValidString(feed.id)
     row.title = feed.title
     row.feedSourcesIndex = 0
     row.loadState = FeedLoadState.None

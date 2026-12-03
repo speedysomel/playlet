@@ -4,17 +4,15 @@
         <field id="itemContent" type="node" onChange="OnContentSet" />
     </interface>
     <children>
-        <Rectangle width="350" height="196" color="0x2A2A2AFF">
-            <Poster
-                width="72"
-                height="72"
-                translation="[139,38]"
-                uri="pkg:/images/icons/refresh.png" />
+        <Rectangle id="tile" width="350" height="196">
+            <Poster id="iconPoster" width="72" height="72" translation="[139,38]" />
             <Label
                 id="titleLabel"
                 width="350"
-                translation="[0,130]"
+                wrap="true"
+                maxLines="2"
                 horizAlign="center"
+                vertAlign="center"
                 color="0xFFFFFFFF"
                 font="font:SmallBoldSystemFont" />
         </Rectangle>

@@ -1,0 +1,5 @@
+function Init()
+    m.top.useHomeLayout = false
+    m.top.shelfBrowseId = "FEtopics_gaming"
+    m.top.feedFile = "libpkg:/config/gaming_layout.yaml"
+end function

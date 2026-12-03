@@ -2,5 +2,11 @@
     <interface>
         <field id="type" type="string" value="action" />
         <field id="feedSourcesIndex" type="integer" value="-1" />
+        <field id="HDItemWidth" type="float" value="350" />
+        <field id="HDItemHeight" type="float" value="196" />
+        <!-- empty refreshes the list; otherwise "playlist:ID", "row:ID", "screen:Name" or "player:name" -->
+        <field id="action" type="string" />
+        <field id="color" type="string" value="0x2A2A2AFF" />
+        <field id="icon" type="string" />
     </interface>
 </component>

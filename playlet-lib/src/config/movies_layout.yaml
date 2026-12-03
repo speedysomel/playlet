@@ -1,0 +1,32 @@
+- title: Trailers
+  id: m_trailers
+  feedSources:
+    - id: inv_m_trailers
+      title: Trailers
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "trailer oficial dublado"
+        type: video
+
+- title: Filmes completos
+  id: m_free
+  feedSources:
+    - id: inv_m_free
+      title: Filmes completos
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "filme completo dublado"
+        type: video
+
+- title: Séries
+  id: m_series
+  feedSources:
+    - id: inv_m_series
+      title: Séries
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "série episódio completo dublado"
+        type: video

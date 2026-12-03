@@ -10,6 +10,12 @@
         <field id="preferences" type="node" bind="/Preferences" />
         <!-- set before feeds: shows the shelves of this account page above the feeds, and a refresh card below -->
         <field id="shelfBrowseId" type="string" />
+        <!-- buttons shown as a first row: { title, action, color } -->
+        <field id="headerActions" type="array" />
+        <!-- a button other than refresh was chosen on a "player:" tile -->
+        <field id="actionSelected" type="string" alwaysNotify="true" />
+        <function name="AddToWatchLater" />
+        <function name="RemoveFromWatchLater" />
         <!-- true: OK must not open a card; the host is told through strayOk -->
         <field id="inactive" type="boolean" value="false" />
         <field id="strayOk" type="boolean" alwaysNotify="true" />

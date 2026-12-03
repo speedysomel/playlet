@@ -37,7 +37,7 @@ function Repaint() as void
     m.top.visible = (m.top.transportMode = TransportController.Mode.Idle)
 
     ' toggleState true shows the first icon
-    m.buttons[2].toggleState = not m.top.isSubscribed
+    m.buttons[2].text = m.top.isSubscribed ? "Inscrito" : "Inscrever-se"
     m.buttons[3].toggleState = not m.top.playing
     m.buttons[4].toggleState = not m.top.liked
     m.buttons[5].toggleState = not m.top.disliked

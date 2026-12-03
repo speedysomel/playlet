@@ -3,5 +3,22 @@ function OnContentSet() as void
     if content = invalid
         return
     end if
-    m.top.findNode("titleLabel").text = content.title
+    width = content.HDItemWidth
+    tile = m.top.findNode("tile")
+    tile.width = width
+    ' bs:disable-next-line LINT3023
+    tile.color = content.color
+    iconPoster = m.top.findNode("iconPoster")
+    iconPoster.uri = content.icon
+    iconPoster.translation = [(width - 72) / 2, 38]
+    label = m.top.findNode("titleLabel")
+    label.width = width
+    label.text = content.title
+    if content.icon = ""
+        label.height = 196
+        label.translation = [0, 0]
+    else
+        label.height = 60
+        label.translation = [0, 122]
+    end if
 end function

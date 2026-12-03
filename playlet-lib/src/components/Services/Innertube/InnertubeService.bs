@@ -394,14 +394,18 @@ namespace InnertubeService
         return channels
     end function
 
-    function AddChannel(authorId as dynamic, author as dynamic, channels as object, seen as object) as void
+    function AddChannel(authorId as dynamic, author as dynamic, channels as object, seen as object, thumbnails = invalid as dynamic) as void
         id = ValidString(authorId)
         name = ValidString(author)
         if not id.StartsWith("UC") or name = "" or seen.DoesExist(id)
             return
         end if
         seen[id] = true
-        channels.push({ "authorId": id, "author": name })
+        thumb = ""
+        if IsArray(thumbnails) and thumbnails.Count() > 0
+            thumb = NormalizeImageUrl(thumbnails[thumbnails.Count() - 1]["url"])
+        end if
+        channels.push({ "authorId": id, "author": name, "thumb": thumb })
     end function
 
     function CollectChannelTabs(node as object, channels as object, seen as object, depth as integer) as void
@@ -417,7 +421,7 @@ namespace InnertubeService
             if tabData <> invalid
                 title = tabData["title"]
                 if IsString(title)
-                    AddChannel(ObjectUtils.Dig(tabData, ["endpoint", "browseEndpoint", "browseId"]), title, channels, seen)
+                    AddChannel(ObjectUtils.Dig(tabData, ["endpoint", "browseEndpoint", "browseId"]), title, channels, seen, ObjectUtils.Dig(tabData, ["thumbnail", "thumbnails"]))
                 end if
             end if
             for each key in node
@@ -485,7 +489,7 @@ namespace InnertubeService
                 end if
             end for
 
-            if found.continuation = "" or shelves.Count() >= 14
+            if found.continuation = "" or shelves.Count() >= 10
                 exit for
             end if
             pageOptions.continuation = found.continuation
@@ -537,6 +541,24 @@ namespace InnertubeService
             end if
         end for
         return "Recomendados"
+    end function
+
+    function NormalizeImageUrl(url as dynamic) as string
+        result = ValidString(url)
+        if result.StartsWith("//")
+            result = "https:" + result
+        end if
+        return result
+    end function
+
+    function GetChannelAvatar(channelId as string, cancellation = invalid as object) as string
+        request = Innertube.CreateBrowseRequest(channelId, Innertube.ClientType.Web)
+        request.Cancellation(cancellation)
+        response = request.Await()
+        if not response.IsSuccess()
+            return ""
+        end if
+        return NormalizeImageUrl(ObjectUtils.Dig(response.Json(), ["metadata", "channelMetadataRenderer", "avatar", "thumbnails", 0, "url"]))
     end function
 
     function GetWatchHistory(options = invalid as object) as object

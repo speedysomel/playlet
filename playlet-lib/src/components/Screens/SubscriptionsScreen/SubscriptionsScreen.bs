@@ -3,6 +3,7 @@ import "pkg:/components/JobSystem/JobSystem.bs"
 import "pkg:/components/Navigation/Navigation.bs"
 import "pkg:/source/utils/FocusManagement.bs"
 import "pkg:/source/utils/RemoteKeys.bs"
+import "pkg:/source/utils/Types.bs"
 
 function Init()
     m.top.focusable = true
@@ -50,12 +51,28 @@ function SetChannels(channels as object) as void
         for each channel in channels
             item = content.createChild("ContentNode")
             item.title = channel.author
-            item.addFields({ authorId: channel.authorId })
+            item.addFields({ authorId: channel.authorId, divider: ValidBool(channel.divider) })
+            item.HDPosterUrl = ValidString(channel.thumb)
         end for
     end if
     m.shownIndex = -1
     m.channelList.content = content
     ShowFocusedChannel()
+end function
+
+function OnAvatarChange() as void
+    content = m.channelList.content
+    avatar = m.top.avatar
+    if content = invalid or avatar = invalid
+        return
+    end if
+    for i = 1 to content.getChildCount() - 1
+        item = content.getChild(i)
+        if item.authorId = avatar.authorId
+            item.HDPosterUrl = avatar.thumb
+            return
+        end if
+    end for
 end function
 
 function OnChannelFocused() as void

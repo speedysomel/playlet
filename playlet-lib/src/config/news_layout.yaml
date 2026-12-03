@@ -1,0 +1,32 @@
+- title: Notícias de hoje
+  id: n_today
+  feedSources:
+    - id: inv_n_today
+      title: Notícias de hoje
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "notícias hoje"
+        type: video
+
+- title: Mundo
+  id: n_world
+  feedSources:
+    - id: inv_n_world
+      title: Mundo
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "notícias internacionais"
+        type: video
+
+- title: Tecnologia
+  id: n_tech
+  feedSources:
+    - id: inv_n_tech
+      title: Tecnologia
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "notícias tecnologia"
+        type: video

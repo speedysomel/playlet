@@ -88,6 +88,12 @@ playlist:
   responseHandler: PlaylistHandler
   paginationType: Pages
 
+auth_playlist:
+  title: Playlist
+  url: /api/v1/auth/playlists/{plid}
+  authenticated: true
+  responseHandler: PlaylistHandler
+
 # video_info, playlist_info and channel_info are used by the
 # Bookmarks, so they are cached for longer
 video_info:

@@ -17,6 +17,7 @@ function OnNodeReady()
 
     m.rowList@.BindNode()
     m.rowList.shelfBrowseId = m.top.shelfBrowseId
+    m.rowList.headerActions = m.top.headerActions
 
     ' TODO:P1 home screen should only be refreshed when the user navigates to it
     ' (similar to bookmarks screen)

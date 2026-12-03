@@ -1,0 +1,32 @@
+- title: Futebol
+  id: s_goals
+  feedSources:
+    - id: inv_s_goals
+      title: Futebol
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "futebol melhores momentos"
+        type: video
+
+- title: Basquete
+  id: s_nba
+  feedSources:
+    - id: inv_s_nba
+      title: Basquete
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "nba melhores momentos"
+        type: video
+
+- title: Lutas
+  id: s_fight
+  feedSources:
+    - id: inv_s_fight
+      title: Lutas
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "ufc melhores momentos"
+        type: video

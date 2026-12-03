@@ -10,27 +10,34 @@ function Init()
     m.icon2 = m.top.findNode("icon2")
     m.anchor = m.top.findNode("anchor")
     m.textLabel = m.top.findNode("textLabel")
-    width = m.top.size
-    height = m.top.size
-    if m.top.text <> ""
-        width = 130
-        m.background.uri = "pkg:/images/icons/player/pill-130.png"
-    end if
-    m.background.width = width
-    m.background.height = height
-    for each node in [m.icon, m.icon2]
-        node.width = m.top.size
-        node.height = m.top.size
-    end for
-    m.textLabel.text = m.top.text
     m.nudgeAnim = m.top.findNode("nudgeAnim")
-    ' scale about the button center so the pulse grows evenly.
-    m.anchor.scaleRotateCenter = [m.background.width / 2, m.background.height / 2]
+    ' the parent's xml values arrive after Init, so the layout follows them
+    m.top.ObserveField("text", FuncName(ApplyLayout))
+    m.top.ObserveField("size", FuncName(ApplyLayout))
+    ApplyLayout()
 
     m.top.ObserveField("focused", FuncName(OnFocused))
     m.top.ObserveField("toggleState", FuncName(Repaint))
     m.top.ObserveField("nudge", FuncName(OnNudge))
     Repaint()
+end function
+
+function ApplyLayout() as void
+    width = m.top.size
+    if m.top.text <> ""
+        width = 130
+        m.background.uri = "pkg:/images/icons/player/pill-130.png"
+    end if
+    m.background.width = width
+    m.background.height = m.top.size
+    for each node in [m.icon, m.icon2]
+        node.width = m.top.size
+        node.height = m.top.size
+    end for
+    m.textLabel.height = m.top.size
+    m.textLabel.text = m.top.text
+    ' scale about the button center so the pulse grows evenly.
+    m.anchor.scaleRotateCenter = [width / 2, m.top.size / 2]
 end function
 
 function OnFocused() as void

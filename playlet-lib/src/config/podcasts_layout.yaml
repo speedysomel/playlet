@@ -1,0 +1,32 @@
+- title: Podcasts em alta
+  id: p_hot
+  feedSources:
+    - id: inv_p_hot
+      title: Podcasts em alta
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "podcast episódio completo"
+        type: video
+
+- title: Cortes de podcast
+  id: p_br
+  feedSources:
+    - id: inv_p_br
+      title: Cortes de podcast
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "cortes podcast"
+        type: video
+
+- title: Podcasts de jogos
+  id: p_games
+  feedSources:
+    - id: inv_p_games
+      title: Podcasts de jogos
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "podcast jogos"
+        type: video

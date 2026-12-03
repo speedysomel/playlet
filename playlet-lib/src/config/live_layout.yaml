@@ -1,0 +1,32 @@
+- title: Ao vivo agora
+  id: l_now
+  feedSources:
+    - id: inv_l_now
+      title: Ao vivo agora
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "ao vivo agora"
+        type: video
+
+- title: Lives de jogos
+  id: l_games
+  feedSources:
+    - id: inv_l_games
+      title: Lives de jogos
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "live jogos"
+        type: video
+
+- title: Notícias ao vivo
+  id: l_news
+  feedSources:
+    - id: inv_l_news
+      title: Notícias ao vivo
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "notícias ao vivo"
+        type: video

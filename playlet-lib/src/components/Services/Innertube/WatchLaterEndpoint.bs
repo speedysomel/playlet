@@ -1,0 +1,26 @@
+import "pkg:/components/Services/Innertube/Context.bs"
+import "pkg:/source/services/HttpClient.bs"
+
+namespace Innertube
+
+    function CreateWatchLaterRequest(videoId as string, remove as boolean, options = invalid as object) as HttpClient.Request
+        deviceInfo = CreateObject("roDeviceInfo")
+
+        edit = { "action": "ACTION_ADD_VIDEO", "addedVideoId": videoId }
+        if remove
+            edit = { "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": videoId }
+        end if
+
+        payload = {
+            "context": Innertube.CreateContext(Innertube.ClientType.Tv, deviceInfo, options)
+            "playlistId": "WL"
+            "actions": [edit]
+        }
+
+        request = HttpClient.Post("https://www.youtube.com/youtubei/v1/browse/edit_playlist?prettyPrint=false&alt=json").JsonBody(payload)
+        request.Headers(Innertube.CreateHeaders(Innertube.ClientType.Tv))
+
+        return request
+    end function
+
+end namespace

@@ -1,0 +1,52 @@
+import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
+import "pkg:/components/Dialog/DialogUtils.bs"
+import "pkg:/components/Services/Innertube/WatchLaterEndpoint.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+@job("WatchLaterJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+    profile = input.profile
+    if profile = invalid or profile.type <> "youtube"
+        ShowResult("Entre com uma conta do YouTube para usar Assistir mais tarde.")
+        JobSuccess()
+        return
+    end if
+
+    auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(profile)
+    if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
+        ShowResult("Entre novamente na sua conta do YouTube.")
+        JobError("No usable access token for watch later: " + auth.state)
+        return
+    end if
+
+    options = { "accessToken": auth.token }
+    if not StringUtils.IsNullOrEmpty(auth.activeIdentifyToken)
+        options.onBehalfOfUser = auth.activeIdentifyToken
+    end if
+
+    request = Innertube.CreateWatchLaterRequest(input.videoId, input.remove, options)
+    request.Header("Authorization", "Bearer " + auth.token)
+    request.Cancellation(JobGetCancellation())
+    response = request.Await()
+
+    succeeded = false
+    if response.IsSuccess()
+        json = response.Json()
+        succeeded = IsAssociativeArray(json) and ValidString(json["status"]) = "STATUS_SUCCEEDED"
+    end if
+    if not succeeded
+        ShowResult("Não foi possível alterar Assistir mais tarde.")
+        JobError("Failed to edit watch later: " + response.ErrorMessage())
+        return
+    end if
+
+    ShowResult(input.remove ? "Removido de Assistir mais tarde." : "Salvo em Assistir mais tarde.")
+    JobSuccess()
+end function
+
+function ShowResult(message as string)
+    DialogUtils.ShowDialogEx({ title: "Assistir mais tarde", message: message })
+end function

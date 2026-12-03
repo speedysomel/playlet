@@ -136,6 +136,29 @@ function OnKeyEvent(key as string, press as boolean) as boolean
     return true
 end function
 
+' Show a root screen from elsewhere in the app, and give it the focus
+function GoToScreen(screenName as string) as void
+    content = m.itemsList.content
+    if content = invalid
+        return
+    end if
+    for i = 0 to content.getChildCount() - 1
+        if content.getChild(i).screen = screenName
+            if m.lastItemFocused <> i
+                UnfocusItem(m.lastItemFocused)
+                m.lastItemFocused = i
+            end if
+            m.itemsList.jumpToItem = i
+            m.appController@.ShowRootScreen(screenName)
+            screen = m.appController@.GetRootScreen(screenName)
+            if screen <> invalid
+                NodeSetFocus(screen, true)
+            end if
+            return
+        end if
+    end for
+end function
+
 function GetItem(index as integer) as dynamic
     content = m.itemsList.content
     if content = invalid

@@ -1,0 +1,32 @@
+- title: Shorts em alta
+  id: shorts_br
+  feedSources:
+    - id: inv_shorts_br
+      title: Shorts em alta
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "#shorts brasil"
+        type: video
+
+- title: Shorts de jogos
+  id: shorts_games
+  feedSources:
+    - id: inv_shorts_games
+      title: Shorts de jogos
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "#shorts jogos"
+        type: video
+
+- title: Shorts engraçados
+  id: shorts_fun
+  feedSources:
+    - id: inv_shorts_fun
+      title: Shorts engraçados
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: "#shorts engraçado"
+        type: video

@@ -5,25 +5,28 @@
         <field id="profilesService" type="node" bind="/ProfilesService" />
         <field id="jobQueue" type="node" bind="/JobQueue" />
         <field id="channels" type="array" onChange="OnChannelsChange" />
+        <field id="avatar" type="assocarray" alwaysNotify="true" onChange="OnAvatarChange" />
     </interface>
     <children>
         <Label text="Inscrições" translation="[100,32]" font="font:LargeBoldSystemFont" />
-        <LabelList
+        <MarkupList
             id="channelList"
             translation="[100,100]"
-            itemSize="[250,48]"
-            numRows="11"
+            itemComponentName="ChannelListItem"
+            itemSize="[280,50]"
+            itemSpacing="[0,6]"
+            numRows="10"
             vertFocusAnimationStyle="floatingFocus"
-            color="#DDDDDD"
-            focusedColor="#262626" />
+            focusBitmapUri="pkg:/images/white.$$RES$$.9.png" />
         <VideoRowList
             id="rowList"
             itemComponentName="RowCell"
-            translation="[370,70]"
+            translation="[400,70]"
             numRows="2"
+            vertFocusAnimationStyle="fixedFocus"
             rowitemSize="[[350,196]]"
             rowItemSpacing="[[25,0]]"
-            itemSize="[910,326]"
+            itemSize="[880,326]"
             itemSpacing="[0,65]"
             rowLabelOffset="[[20,20]]"
             focusXOffset="[20]"

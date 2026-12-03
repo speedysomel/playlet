@@ -1,0 +1,11 @@
+import "pkg:/components/Services/Innertube/InnertubeService.bs"
+
+@job("ChannelAvatarJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+    thumb = InnertubeService.GetChannelAvatar(input.authorId, JobGetCancellation())
+    if thumb <> "" and input.buttonRow.avatarFor = input.authorId
+        input.buttonRow.channelThumb = thumb
+    end if
+    JobSuccess()
+end function

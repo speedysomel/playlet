@@ -1,0 +1,5 @@
+function Init()
+    m.top.useHomeLayout = false
+    m.top.shelfBrowseId = "FEtopics_sports"
+    m.top.feedFile = "libpkg:/config/sports_layout.yaml"
+end function

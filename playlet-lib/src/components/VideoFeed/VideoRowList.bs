@@ -97,7 +97,7 @@ function OnRowItemSelected(index as object) as void
     rowItem = row.GetChild(rowItemIndex)
 
     if rowItem.type = "action"
-        Refresh(invalid)
+        RunAction(rowItem.action)
     else if rowItem.type = "video"
         videoId = rowItem.videoId
         LogInfo("Play video: " + videoId)
@@ -154,6 +154,8 @@ function GetContextMenuOptionsForItem(rowItem as object) as object
     if rowItem.type = "video"
         options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.PlayVideo), m.videoQueue, "FuncPlayVideo", [rowItem]))
         options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.QueueVideo), m.videoQueue, "FuncAddToQueueVideo", [rowItem]))
+        options.push(ContextMenuUtils.CreateOption("Salvar em Assistir mais tarde", m.top, "AddToWatchLater", [rowItem]))
+        options.push(ContextMenuUtils.CreateOption("Remover de Assistir mais tarde", m.top, "RemoveFromWatchLater", [rowItem]))
 
         authorId = rowItem.authorId
         if not StringUtils.IsNullOrEmpty(authorId)
@@ -207,6 +209,52 @@ function OpenPlaylistChannel(playlist as object) as void
     ChannelUtils.Open(channel)
 end function
 
+function RunAction(action as string) as void
+    if action = ""
+        Refresh(invalid)
+        return
+    end if
+    separator = action.InStr(":")
+    kind = action.Left(separator)
+    value = action.Mid(separator + 1)
+    if kind = "playlist"
+        playlist = CreateObject("roSGNode", "PlaylistContentNode")
+        playlist.playlistId = value
+        playlist.title = value = "WL" ? "Assistir mais tarde" : "Vídeos com Gostei"
+        OpenPlaylist(playlist)
+    else if kind = "row"
+        content = m.top.content
+        for i = 0 to content.getChildCount() - 1
+            if content.getChild(i).id = value
+                m.top.jumpToRowItem = [i, 0]
+                return
+            end if
+        end for
+    else if kind = "screen"
+        navBar = m.top.getScene().findNode("NavBar")
+        navBar@.GoToScreen(value)
+    else if kind = "player"
+        m.top.actionSelected = value
+    end if
+end function
+
+function AddToWatchLater(video as object)
+    QueueWatchLater(video, false)
+end function
+
+function RemoveFromWatchLater(video as object)
+    QueueWatchLater(video, true)
+end function
+
+function QueueWatchLater(video as object, remove as boolean)
+    input = {
+        videoId: video.videoId
+        remove: remove
+        profile: m.profilesService.currentProfile
+    }
+    JobSystem.QueueJob(m.jobQueue, Jobs.WatchLaterJob, input, JobSystem.CreateCallback())
+end function
+
 function Refresh(_unused as dynamic)
     InitContent()
 end function
@@ -231,9 +279,11 @@ function InitContent() as void
     }
 
     jobName = Jobs.VideoRowListContentJob
-    if m.top.shelfBrowseId <> ""
+    hasHeader = m.top.headerActions <> invalid and m.top.headerActions.Count() > 0
+    if m.top.shelfBrowseId <> "" or hasHeader
         jobName = Jobs.ShelfFeedJob
         input.browseId = m.top.shelfBrowseId
+        input.headerActions = m.top.headerActions
         input.profile = m.profilesService.currentProfile
         input.invidious = m.invidious
         input.disableShorts = m.preferences["content_feed.disable_shorts"]
