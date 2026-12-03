@@ -118,7 +118,13 @@ namespace Http
                 return true
             end if
 
-            response.Json([])
+            options = { "accessToken": accessToken }
+            activeIdentifyToken = request.query.activeIdentifyToken
+            if not StringUtils.IsNullOrEmpty(activeIdentifyToken)
+                options.onBehalfOfUser = activeIdentifyToken
+            end if
+
+            response.Json(InnertubeService.GetSubscribedChannels(options))
             return true
         end function
 
@@ -335,7 +341,30 @@ namespace Http
                 return true
             end if
 
-            response.Json(result.feeds[0])
+            ' the account home comes as several shelves: show them all, without repeats
+            items = []
+            seen = {}
+            continuation = invalid
+            for each feed in result.feeds
+                if continuation = invalid
+                    continuation = feed.continuation
+                end if
+                for each item in ValidArray(feed.items)
+                    key = ValidString(item.videoId)
+                    if key = "" or not seen.DoesExist(key)
+                        if key <> ""
+                            seen[key] = true
+                        end if
+                        items.push(item)
+                    end if
+                end for
+            end for
+
+            merged = { "items": items }
+            if continuation <> invalid
+                merged.continuation = continuation
+            end if
+            response.Json(merged)
 
             return true
         end function

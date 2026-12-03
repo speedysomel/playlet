@@ -332,6 +332,7 @@ end function
 
 function OnRealRowItemSelected()
     ' This is the event that fires when m.top.rowItemSelected changes
+    m.pressedIndex = m.top.rowItemFocused
     LongPressHandler(RemoteKeys.Ok, true)
 end function
 
@@ -351,7 +352,11 @@ function OnKeyEvent(key as string, press as boolean) as boolean
 
     if key = RemoteKeys.Ok and not press
         ' item was selected, but was not a long press, this is a request to open the video/channel/playlist
-        OnRowItemSelected(m.top.rowItemSelected)
+        index = m.top.rowItemSelected
+        if m.top.playHighlighted and m.pressedIndex <> invalid
+            index = m.pressedIndex
+        end if
+        OnRowItemSelected(index)
         return true
     end if
     return false

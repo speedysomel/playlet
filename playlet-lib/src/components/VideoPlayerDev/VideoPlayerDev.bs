@@ -734,7 +734,6 @@ function EnterRecommended() as void
     m.trickPlayBar.visible = false
     m.buttonRow.visible = false
     m.recommended.translation = [0, 200]
-    m.recommended.showRowLabel = [true]
     m.recommended.drawFocusFeedback = true
     NodeSetFocus(m.recommended, true)
 end function
@@ -747,8 +746,7 @@ function ExitRecommended() as void
     m.titleArea.visible = true
     m.trickPlayBar.visible = true
     m.buttonRow.visible = true
-    m.recommended.translation = [0, 550]
-    m.recommended.showRowLabel = [false]
+    m.recommended.translation = [0, 530]
     m.recommended.drawFocusFeedback = false
     if m.recommended.isInFocusChain()
         NodeSetFocus(m.top, true)

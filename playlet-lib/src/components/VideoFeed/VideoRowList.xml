@@ -7,6 +7,8 @@
         <field id="bookmarksService" type="node" bind="/BookmarksService" />
         <field id="jobQueue" type="node" bind="/JobQueue" />
         <field id="screen" type="node" />
+        <!-- act on the card highlighted when OK went down -->
+        <field id="playHighlighted" type="boolean" value="false" />
         <field id="feeds" type="array" onChange="OnFeedsChange" />
         <!-- 
             someContentReady is a field specifically for the search screen.

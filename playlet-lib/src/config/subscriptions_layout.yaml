@@ -1,7 +1,0 @@
-- title: Subscriptions
-  id: subscriptions
-  feedSources:
-    - id: inv_auth_feed
-      title: Subscriptions
-      apiType: Invidious
-      endpoint: auth_feed

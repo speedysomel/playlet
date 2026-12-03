@@ -115,8 +115,9 @@
             <!-- Recommended videos: peeks under the buttons; Down moves real focus into it. -->
             <VideoRowList
                 id="recommended"
+                playHighlighted="true"
                 itemComponentName="RowCell"
-                translation="[0,550]"
+                translation="[0,530]"
                 numRows="2"
                 rowitemSize="[[350,196]]"
                 rowItemSpacing="[[25,0]]"
@@ -124,7 +125,7 @@
                 itemSpacing="[0,65]"
                 rowLabelOffset="[[90,20]]"
                 focusXOffset="[90]"
-                showRowLabel="[false]"
+                showRowLabel="[true]"
                 drawFocusFeedback="false"
                 rowFocusAnimationStyle="floatingfocus"
                 variableWidthItems="true"

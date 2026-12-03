@@ -1,11 +1,3 @@
-- title: Subscriptions
-  id: subscriptions
-  feedSources:
-    - id: inv_auth_feed
-      title: Subscriptions
-      apiType: Invidious
-      endpoint: auth_feed
-
 - title: Recommended
   id: recommended
   feedSources:
@@ -13,6 +5,14 @@
       title: Recommended
       apiType: Invidious
       endpoint: auth_recommended
+
+- title: Subscriptions
+  id: subscriptions
+  feedSources:
+    - id: inv_auth_feed
+      title: Subscriptions
+      apiType: Invidious
+      endpoint: auth_feed
 
 - title: Trending - Live
   id: trending_livestreams
@@ -41,19 +41,3 @@
       title: Popular
       apiType: Invidious
       endpoint: popular
-
-- title: Playlists
-  id: playlists
-  feedSources:
-    - id: inv_auth_playlists
-      title: Playlists
-      apiType: Invidious
-      endpoint: auth_playlists
-
-- title: Watch history
-  id: watch_history
-  feedSources:
-    - id: inv_auth_history
-      title: Watch history
-      apiType: Invidious
-      endpoint: watch_history

@@ -1,4 +1,134 @@
+import "pkg:/components/JobSystem/Jobs.bs"
+import "pkg:/components/JobSystem/JobSystem.bs"
+import "pkg:/components/Navigation/Navigation.bs"
+import "pkg:/source/utils/FocusManagement.bs"
+import "pkg:/source/utils/RemoteKeys.bs"
+
 function Init()
-    m.top.useHomeLayout = false
-    m.top.feedFile = "libpkg:/config/subscriptions_layout.yaml"
+    m.top.focusable = true
+    m.channelList = m.top.FindNode("channelList")
+    m.rowList = m.top.FindNode("rowList")
+    m.selectTimer = m.top.FindNode("selectTimer")
+    m.rowList.screen = m.top
+    m.shownIndex = -1
+    m.videosFocused = false
+end function
+
+function OnNodeReady()
+    SetNavigation(invalid, RemoteKeys.Back, m.navBar)
+    SetNavigation(invalid, RemoteKeys.Left, m.navBar)
+    m.rowList@.BindNode()
+    m.channelList.observeField("itemFocused", FuncName(OnChannelFocused))
+    m.selectTimer.observeField("fire", FuncName(ShowFocusedChannel))
+    m.profilesService.observeFieldScoped("currentProfileChanged", FuncName(LoadChannels))
+    SetChannels([])
+    LoadChannels()
+end function
+
+function LoadChannels() as void
+    profile = m.profilesService.currentProfile
+    if profile = invalid
+        SetChannels([])
+        return
+    end if
+    input = {
+        screen: m.top
+        profile: profile
+        invidious: m.invidious
+    }
+    JobSystem.QueueJob(m.jobQueue, Jobs.SubscriptionChannelsJob, input, JobSystem.CreateCallback())
+end function
+
+function OnChannelsChange() as void
+    SetChannels(m.top.channels)
+end function
+
+function SetChannels(channels as object) as void
+    content = CreateObject("roSGNode", "ContentNode")
+    content.createChild("ContentNode").title = "Todos"
+    if channels <> invalid
+        for each channel in channels
+            item = content.createChild("ContentNode")
+            item.title = channel.author
+            item.addFields({ authorId: channel.authorId })
+        end for
+    end if
+    m.shownIndex = -1
+    m.channelList.content = content
+    ShowFocusedChannel()
+end function
+
+function OnChannelFocused() as void
+    m.selectTimer.control = "stop"
+    m.selectTimer.control = "start"
+end function
+
+function ShowFocusedChannel() as void
+    index = m.channelList.itemFocused
+    if index < 0
+        index = 0
+    end if
+    if index = m.shownIndex
+        return
+    end if
+    item = m.channelList.content.getChild(index)
+    if item = invalid
+        return
+    end if
+    m.shownIndex = index
+
+    if index = 0
+        m.rowList.feeds = [FeedFor("Novidades", "auth_feed", invalid)]
+        return
+    end if
+    m.rowList.feeds = [
+        FeedFor(item.title + " - Vídeos", "channel_videos", item.authorId)
+        FeedFor("Shorts", "channel_shorts", item.authorId)
+        FeedFor("Ao vivo", "channel_streams", item.authorId)
+        FeedFor("Playlists", "channel_playlists", item.authorId)
+    ]
+end function
+
+function FeedFor(title as string, endpoint as string, ucid as dynamic) as object
+    source = { id: endpoint, title: title, apiType: "Invidious", endpoint: endpoint }
+    if ucid <> invalid
+        source.pathParams = { ucid: ucid }
+    end if
+    return { title: title, feedSources: [source] }
+end function
+
+function FocusVideos(videos as boolean) as void
+    m.videosFocused = videos
+    if videos
+        NodeSetFocus(m.rowList, true)
+    else
+        NodeSetFocus(m.channelList, true)
+    end if
+end function
+
+function OnFocusChange() as void
+    if m.top.focus
+        FocusVideos(m.videosFocused)
+    end if
+end function
+
+function OnKeyEvent(key as string, press as boolean) as boolean
+    if press and m.channelList.isInFocusChain()
+        if key = RemoteKeys.Right or key = RemoteKeys.Ok
+            m.selectTimer.control = "stop"
+            ShowFocusedChannel()
+            FocusVideos(true)
+            return true
+        end if
+    else if press and m.rowList.isInFocusChain()
+        if key = RemoteKeys.Left or key = RemoteKeys.Back
+            FocusVideos(false)
+            return true
+        end if
+    end if
+    return NavigationKeyHandler(key, press).handled
+end function
+
+function GetContextMenuOptionsForItem(_item as object) as object
+    return []
 end function

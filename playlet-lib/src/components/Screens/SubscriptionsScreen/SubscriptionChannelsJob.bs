@@ -1,0 +1,24 @@
+import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
+import "pkg:/components/Services/Invidious/InvidiousService.bs"
+import "pkg:/source/utils/Types.bs"
+
+@job("SubscriptionChannelsJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+
+    auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(input.profile)
+    if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
+        JobError("No usable access token to list subscriptions: " + auth.state)
+        return
+    end if
+
+    service = new Invidious.InvidiousService(input.invidious)
+    response = service.GetSubscriptions(auth, JobGetCancellation())
+    channels = response.Json()
+    if not response.IsSuccess() or not IsArray(channels)
+        JobError("Failed to list subscriptions: " + response.ErrorMessage())
+        return
+    end if
+
+    input.screen.channels = channels
+end function

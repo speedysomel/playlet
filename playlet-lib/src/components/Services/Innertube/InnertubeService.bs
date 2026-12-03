@@ -353,6 +353,79 @@ namespace InnertubeService
         return GetBrowseAuthenticatedPage("FEsubscriptions", options)
     end function
 
+    ' Channels of the subscriptions page: its per-channel tabs, plus the authors of the first feed pages.
+    function GetSubscribedChannels(options as object) as object
+        channels = []
+        seen = {}
+        pageOptions = {}
+        pageOptions.Append(options)
+
+        for page = 1 to 4
+            request = Innertube.CreateBrowseRequest("FEsubscriptions", Innertube.ClientType.Tv, pageOptions)
+            request.Header("Authorization", "Bearer " + options.accessToken)
+            response = request.Await()
+            if not response.IsSuccess()
+                exit for
+            end if
+            data = response.Json()
+            if data = invalid
+                exit for
+            end if
+
+            CollectChannelTabs(data, channels, seen, 0)
+
+            feeds = Innertube.ParseResponseDataForFeeds(data, { request: request, browseId: "FEsubscriptions" })
+            continuation = invalid
+            for each feed in feeds
+                if continuation = invalid
+                    continuation = feed.continuation
+                end if
+                for each item in ValidArray(feed.items)
+                    AddChannel(item.authorId, item.author, channels, seen)
+                end for
+            end for
+
+            if continuation = invalid
+                exit for
+            end if
+            pageOptions.continuation = continuation
+        end for
+
+        return channels
+    end function
+
+    function AddChannel(authorId as dynamic, author as dynamic, channels as object, seen as object) as void
+        id = ValidString(authorId)
+        name = ValidString(author)
+        if not id.StartsWith("UC") or name = "" or seen.DoesExist(id)
+            return
+        end if
+        seen[id] = true
+        channels.push({ "authorId": id, "author": name })
+    end function
+
+    function CollectChannelTabs(node as object, channels as object, seen as object, depth as integer) as void
+        if depth > 14
+            return
+        end if
+        if IsArray(node)
+            for each child in node
+                CollectChannelTabs(child, channels, seen, depth + 1)
+            end for
+        else if IsAssociativeArray(node)
+            tab = node["tabRenderer"]
+            if tab <> invalid
+                title = tab["title"]
+                if IsString(title)
+                    AddChannel(ObjectUtils.Dig(tab, ["endpoint", "browseEndpoint", "browseId"]), title, channels, seen)
+                end if
+            end if
+            for each key in node
+                CollectChannelTabs(node[key], channels, seen, depth + 1)
+            end for
+        end if
+    end function
+
     function GetWatchHistory(options = invalid as object) as object
         return GetBrowseAuthenticatedPage("FEhistory", options)
     end function

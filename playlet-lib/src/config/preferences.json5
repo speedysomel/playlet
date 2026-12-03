@@ -246,23 +246,15 @@
         type: "array",
         defaultValue: [
           {
-            id: "subscriptions",
-            enabled: true,
-          },
-          {
             id: "recommended",
             enabled: true,
           },
           {
+            id: "subscriptions",
+            enabled: true,
+          },
+          {
             id: "popular",
-            enabled: true,
-          },
-          {
-            id: "playlists",
-            enabled: true,
-          },
-          {
-            id: "watch_history",
             enabled: true,
           },
           {
