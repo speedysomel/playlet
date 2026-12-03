@@ -628,7 +628,7 @@ function ToggleSaved() as void
     if m.buttonRow.saved
         m.top.bookmarksService@.RemoveBookmark(content.videoId)
     else
-        m.top.bookmarksService@.AddVideoBookmark(content.videoId, Tr("Videos"))
+        m.top.bookmarksService@.AddVideoBookmark(content.videoId, Tr(Locale.Feed.Videos))
     end if
     m.buttonRow.saved = not m.buttonRow.saved
 end function
