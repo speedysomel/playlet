@@ -510,13 +510,13 @@ namespace InnertubeService
 
         for each key in node
             value = node[key]
-            if key = "shelfRenderer"
+            if LCase(key) = "shelfrenderer"
                 ' big carousels at the top of the page advertise paid content
                 if ObjectUtils.Dig(value, ["headerRenderer", "heroCarouselHeaderRenderer"]) = invalid and value["content"] <> invalid
                     found.shelves.push({ title: GetShelfTitle(value), content: value["content"] })
                 end if
             else
-                if (key = "sectionListRenderer" or key = "sectionListContinuation") and found.continuation = ""
+                if (LCase(key) = "sectionlistrenderer" or LCase(key) = "sectionlistcontinuation") and found.continuation = ""
                     found.continuation = ValidString(ObjectUtils.Dig(value, ["continuations", 0, "nextContinuationData", "continuation"]))
                 end if
                 CollectShelves(value, found, depth + 1)
