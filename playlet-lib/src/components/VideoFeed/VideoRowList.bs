@@ -96,7 +96,9 @@ function OnRowItemSelected(index as object) as void
     end if
     rowItem = row.GetChild(rowItemIndex)
 
-    if rowItem.type = "video"
+    if rowItem.type = "action"
+        Refresh(invalid)
+    else if rowItem.type = "video"
         videoId = rowItem.videoId
         LogInfo("Play video: " + videoId)
         m.videoQueue.playVideo = rowItem
@@ -138,6 +140,9 @@ function OnRowItemLongPressed(index as object) as void
         return
     end if
     rowItem = row.GetChild(rowItemIndex)
+    if rowItem.type = "action"
+        return
+    end if
 
     contextMenuProviders = [m.top, m.bookmarksService, m.top.screen]
     ContextMenuUtils.Open(contextMenuProviders, m.appController, rowItem)
@@ -225,9 +230,33 @@ function InitContent() as void
         feeds: m.top.feeds
     }
 
+    jobName = Jobs.VideoRowListContentJob
+    if m.top.shelfBrowseId <> ""
+        jobName = Jobs.ShelfFeedJob
+        input.browseId = m.top.shelfBrowseId
+        input.profile = m.profilesService.currentProfile
+        input.invidious = m.invidious
+        input.disableShorts = m.preferences["content_feed.disable_shorts"]
+        ShowLoadingContent()
+    end if
+
     callback = JobSystem.CreateCallback(OnVideoRowListContentJobDone)
     m.pendingLoadJobs[callback.id] = { callback: callback }
-    JobSystem.QueueJob(m.jobQueue, Jobs.VideoRowListContentJob, input, callback)
+    JobSystem.QueueJob(m.jobQueue, jobName, input, callback)
+end function
+
+function ShowLoadingContent()
+    contentNode = CreateObject("roSGNode", "ContentNode")
+    for i = 1 to 2
+        row = contentNode.createChild("FeedContentNode")
+        row.title = "Carregando..."
+        row.loadState = FeedLoadState.Loading
+        for j = 1 to 4
+            row.createChild("LoadingContentNode")
+        end for
+    end for
+    m.top.content = contentNode
+    m.top.jumpToRowItem = [0, 0]
 end function
 
 function CancelCurrentJobs()

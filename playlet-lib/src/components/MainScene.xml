@@ -29,6 +29,10 @@
                                 text="Home"
                                 icon="pkg:/images/icons/home.png" />
                             <NavBarItemContent
+                                screen="MusicScreen"
+                                text="Música"
+                                icon="pkg:/images/icons/music.png" />
+                            <NavBarItemContent
                                 screen="SubscriptionsScreen"
                                 text="Subscriptions"
                                 icon="pkg:/images/icons/user.png" />

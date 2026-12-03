@@ -1,0 +1,110 @@
+import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
+import "pkg:/components/Services/Innertube/InnertubeService.bs"
+import "pkg:/components/Services/Invidious/InvidiousService.bs"
+import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
+import "pkg:/components/VideoFeed/FeedLoadState.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+' A page of account recommendations: one row per shelf, then the regular feeds, then a refresh card
+@job("ShelfFeedJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+    contentNode = CreateObject("roSGNode", "ContentNode")
+
+    shelves = []
+    try
+        shelves = LoadShelves(input)
+    catch error
+        LogError("Failed to load recommendation shelves:", error)
+    end try
+
+    if JobIsCancelled()
+        JobCancel()
+        return
+    end if
+
+    service = new Invidious.InvidiousService(input.invidious)
+    instance = service.GetInstance()
+
+    for each shelf in shelves
+        row = CreateObject("roSGNode", "FeedContentNode")
+        row.title = shelf.title
+        row.feedSources = []
+        row.loadState = FeedLoadState.Loaded
+        for each item in shelf.items
+            itemNode = InvidiousContent.ToRowCellContentNode(item, instance)
+            if itemNode <> invalid
+                row.appendChild(itemNode)
+            end if
+        end for
+        if row.getChildCount() > 0
+            contentNode.appendChild(row)
+        end if
+    end for
+
+    hasShelves = contentNode.getChildCount() > 0
+    for each feed in input.feeds
+        ' the shelves already hold the account recommendations
+        if hasShelves and feed.id = "recommended"
+            continue for
+        end if
+        contentNode.appendChild(CreateLazyRow(feed))
+    end for
+
+    refreshRow = CreateObject("roSGNode", "FeedContentNode")
+    refreshRow.title = "Quer ver outros vídeos?"
+    refreshRow.feedSources = []
+    refreshRow.loadState = FeedLoadState.Loaded
+    refreshRow.createChild("ActionContentNode").title = "Atualizar"
+    contentNode.appendChild(refreshRow)
+
+    input.node.content = contentNode
+    JobSuccess()
+end function
+
+function LoadShelves(input as object) as object
+    profile = input.profile
+    if profile = invalid or profile.type <> "youtube"
+        return []
+    end if
+
+    auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(profile)
+    if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
+        LogWarn("No usable access token for recommendations:", auth.state)
+        return []
+    end if
+
+    options = {
+        accessToken: auth.token
+        disableShorts: input.disableShorts
+        cancellation: JobGetCancellation()
+    }
+    if not StringUtils.IsNullOrEmpty(auth.activeIdentifyToken)
+        options.onBehalfOfUser = auth.activeIdentifyToken
+    end if
+
+    result = InnertubeService.GetShelves(input.browseId, options)
+    if result.error <> invalid
+        LogWarn("Failed to load recommendation shelves:", result.error)
+        return []
+    end if
+    return result.shelves
+end function
+
+function CreateLazyRow(feed as object) as object
+    row = CreateObject("roSGNode", "FeedContentNode")
+    row.title = feed.title
+    row.feedSourcesIndex = 0
+    row.loadState = FeedLoadState.None
+    feedSources = feed.feedSources
+    for i = 0 to feedSources.Count() - 1
+        feedSources[i].state = { loadState: FeedLoadState.None }
+    end for
+    row.feedSources = feedSources
+    for i = 1 to 4
+        row.createChild("LoadingContentNode")
+    end for
+    return row
+end function

@@ -1,0 +1,65 @@
+- title: Músicas em alta
+  id: music_hits
+  feedSources:
+    - id: inv_music_hits
+      title: Músicas em alta
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: músicas mais tocadas
+        type: video
+
+- title: Lançamentos
+  id: music_new
+  feedSources:
+    - id: inv_music_new
+      title: Lançamentos
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: lançamentos musicais clipe oficial
+        type: video
+
+- title: Mixes para você
+  id: music_mix
+  feedSources:
+    - id: inv_music_mix
+      title: Mixes para você
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: mix de músicas
+        type: video
+
+- title: Música brasileira
+  id: music_br
+  feedSources:
+    - id: inv_music_br
+      title: Música brasileira
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: música brasileira
+        type: video
+
+- title: Shows ao vivo
+  id: music_live
+  feedSources:
+    - id: inv_music_live
+      title: Shows ao vivo
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: show ao vivo completo
+        type: video
+
+- title: Para relaxar
+  id: music_relax
+  feedSources:
+    - id: inv_music_relax
+      title: Para relaxar
+      apiType: Invidious
+      endpoint: search
+      queryParams:
+        q: lofi música para relaxar
+        type: video

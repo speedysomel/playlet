@@ -16,6 +16,7 @@ function OnNodeReady()
     SetNavigation(invalid, RemoteKeys.Left, m.navBar)
 
     m.rowList@.BindNode()
+    m.rowList.shelfBrowseId = m.top.shelfBrowseId
 
     ' TODO:P1 home screen should only be refreshed when the user navigates to it
     ' (similar to bookmarks screen)

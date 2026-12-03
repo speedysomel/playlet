@@ -3,6 +3,8 @@
         <field id="navBar" type="node" bind="/NavBar" />
         <field id="invidious" type="node" bind="/Invidious" />
         <field id="preferences" type="node" bind="/Preferences" />
+        <!-- account page whose shelves fill the screen; empty for plain feeds -->
+        <field id="shelfBrowseId" type="string" value="FEwhat_to_watch" />
         <field id="useHomeLayout" type="boolean" value="true" />
         <field id="feedFile" type="string" value="libpkg:/config/default_home_layout.yaml" />
     </interface>

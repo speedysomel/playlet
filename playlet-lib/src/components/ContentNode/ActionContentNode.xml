@@ -1,0 +1,6 @@
+<component name="ActionContentNode" extends="ContentNode">
+    <interface>
+        <field id="type" type="string" value="action" />
+        <field id="feedSourcesIndex" type="integer" value="-1" />
+    </interface>
+</component>

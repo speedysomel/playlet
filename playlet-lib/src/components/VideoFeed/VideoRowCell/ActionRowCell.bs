@@ -1,0 +1,7 @@
+function OnContentSet() as void
+    content = m.top.itemContent
+    if content = invalid
+        return
+    end if
+    m.top.findNode("titleLabel").text = content.title
+end function

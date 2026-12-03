@@ -1,0 +1,5 @@
+function Init()
+    m.top.useHomeLayout = false
+    m.top.shelfBrowseId = "FEtopics_music"
+    m.top.feedFile = "libpkg:/config/music_layout.yaml"
+end function

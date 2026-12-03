@@ -426,6 +426,119 @@ namespace InnertubeService
         end if
     end function
 
+    ' Every titled shelf of a TV browse page, following the section list for a few pages
+    function GetShelves(browseId as string, options as object) as object
+        cancellation = OptionUtils.Get(options, "cancellation")
+        accessToken = OptionUtils.Get(options, "accessToken")
+        disableShorts = OptionUtils.GetOrDefault(options, "disableShorts", false)
+        pageOptions = {}
+        pageOptions.Append(options)
+
+        shelves = []
+        seen = {}
+        for page = 1 to 5
+            request = Innertube.CreateBrowseRequest(browseId, Innertube.ClientType.Tv, pageOptions)
+            if accessToken <> invalid
+                request.Header("Authorization", "Bearer " + accessToken)
+            end if
+            request.Cancellation(cancellation)
+            request.NoCache()
+            response = request.Await()
+            if not response.IsSuccess()
+                if page = 1
+                    return { error: response.ErrorMessage() }
+                end if
+                exit for
+            end if
+            data = response.Json()
+            if data = invalid
+                exit for
+            end if
+
+            found = { shelves: [], continuation: "" }
+            CollectShelves(data, found, 0)
+
+            for each shelf in found.shelves
+                feeds = Innertube.ParseResponseDataForFeeds([shelf.content], {
+                    noContainers: true
+                    request: request
+                    disableShorts: disableShorts
+                    browseId: browseId
+                })
+                items = []
+                for each feed in feeds
+                    for each item in ValidArray(feed.items)
+                        key = ValidString(item.videoId) + ValidString(item.playlistId)
+                        if key = ""
+                            key = ValidString(item.authorId)
+                        end if
+                        if key = "" or not seen.DoesExist(key)
+                            if key <> ""
+                                seen[key] = true
+                            end if
+                            items.push(item)
+                        end if
+                    end for
+                end for
+                if items.Count() > 0
+                    shelves.push({ title: shelf.title, items: items })
+                end if
+            end for
+
+            if found.continuation = "" or shelves.Count() >= 14
+                exit for
+            end if
+            pageOptions.continuation = found.continuation
+        end for
+
+        return { shelves: shelves }
+    end function
+
+    function CollectShelves(node as object, found as object, depth as integer) as void
+        if depth > 16
+            return
+        end if
+        if IsArray(node)
+            for each child in node
+                CollectShelves(child, found, depth + 1)
+            end for
+            return
+        end if
+        if not IsAssociativeArray(node)
+            return
+        end if
+
+        for each key in node
+            value = node[key]
+            if key = "shelfRenderer"
+                ' big carousels at the top of the page advertise paid content
+                if ObjectUtils.Dig(value, ["headerRenderer", "heroCarouselHeaderRenderer"]) = invalid and value["content"] <> invalid
+                    found.shelves.push({ title: GetShelfTitle(value), content: value["content"] })
+                end if
+            else
+                if (key = "sectionListRenderer" or key = "sectionListContinuation") and found.continuation = ""
+                    found.continuation = ValidString(ObjectUtils.Dig(value, ["continuations", 0, "nextContinuationData", "continuation"]))
+                end if
+                CollectShelves(value, found, depth + 1)
+            end if
+        end for
+    end function
+
+    function GetShelfTitle(shelf as object) as string
+        paths = [
+            ["headerRenderer", "shelfHeaderRenderer", "title"]
+            ["headerRenderer", "shelfHeaderRenderer", "avatarLockup", "avatarLockupRenderer", "title"]
+            ["title"]
+        ]
+        for each path in paths
+            title = Innertube.ParseText(ObjectUtils.Dig(shelf, path))
+            if title <> ""
+                return title
+            end if
+        end for
+        return "Recomendados"
+    end function
+
     function GetWatchHistory(options = invalid as object) as object
         return GetBrowseAuthenticatedPage("FEhistory", options)
     end function

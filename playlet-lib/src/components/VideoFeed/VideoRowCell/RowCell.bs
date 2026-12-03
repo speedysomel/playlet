@@ -7,6 +7,7 @@ function OnContentSet() as void
         "video": "videoRowCellVisible"
         "playlist": "playlistRowCellVisible"
         "channel": "channelRowCellVisible"
+        "action": "actionRowCellVisible"
         "loading": "loadingRowCellVisible"
     }
 
@@ -14,6 +15,7 @@ function OnContentSet() as void
         "video": "videoRowCellItemContent"
         "playlist": "playlistRowCellItemContent"
         "channel": "channelRowCellItemContent"
+        "action": "actionRowCellItemContent"
         "loading": "loadingRowCellItemContent"
     }
 
