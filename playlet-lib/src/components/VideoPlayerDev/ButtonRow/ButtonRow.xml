@@ -17,6 +17,7 @@
         <field id="rowFocused" type="boolean" value="false" />
         <field id="focusedIndex" type="integer" value="0" />
         <field id="playing" type="boolean" value="true" /> <!-- selects the play vs pause icon -->
+        <field id="liked" type="boolean" value="false" />
         <field id="buttonCount" type="integer" value="0" /> <!-- read-only: set in Init from m.buttons -->
         <!-- pulse the focused button's scale nudge (a press that couldn't move focus: Left/Right clamped at
              the row's ends, Up at the top tier). -->
@@ -33,6 +34,12 @@
         <Group id="RightCluster">
             <VideoPlayerButton id="MinimizeButton"
                 iconUri="pkg:/images/icons/player/minimize.png" />
+            <VideoPlayerButton id="ChannelButton"
+                iconUri="pkg:/images/icons/player/channel.png" />
+            <!-- toggleState true = outline (not liked), false = filled (liked) -->
+            <VideoPlayerButton id="LikeButton"
+                iconUri="pkg:/images/icons/player/like.png"
+                iconUri2="pkg:/images/icons/player/liked.png" />
         </Group>
     </children>
 </component>

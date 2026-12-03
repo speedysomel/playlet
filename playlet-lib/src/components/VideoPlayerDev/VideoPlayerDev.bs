@@ -1,4 +1,6 @@
+import "pkg:/components/ChannelView/ChannelUtils.bs"
 import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.types.bs"
+import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
 import "pkg:/components/Dialog/DialogUtils.bs"
 import "pkg:/components/JobSystem/Jobs.bs"
 import "pkg:/components/JobSystem/JobSystem.bs"
@@ -552,8 +554,42 @@ function ActivateButton(index as integer) as void
     else if index = PlayerCoordinatorLogic.PlayerButton.Minimize
         MinimizeReset()
         VideoQueueUtils.ToggleVideoPictureInPicture(m.videoQueue)
+    else if index = PlayerCoordinatorLogic.PlayerButton.Channel
+        OpenCurrentChannel()
+    else if index = PlayerCoordinatorLogic.PlayerButton.Like
+        ToggleLike()
     end if
     SyncFocus()
+end function
+
+' Shrink the player and open the channel of the current video behind it.
+function OpenCurrentChannel() as void
+    content = m.top.content
+    if content = invalid or StringUtils.IsNullOrEmpty(content.authorId)
+        return
+    end if
+    channel = InvidiousContent.ToChannelContentNode(invalid, { authorId: content.authorId })
+    MinimizeReset()
+    VideoQueueUtils.ToggleVideoPictureInPicture(m.videoQueue)
+    ChannelUtils.Open(channel, m.top.appController)
+end function
+
+' Like / remove like. Only YouTube accounts support it (Invidious has no like API).
+function ToggleLike() as void
+    content = m.top.content
+    profile = m.top.profilesService.currentProfile
+    if content = invalid or profile = invalid or profile.type <> "youtube"
+        DialogUtils.ShowDialogEx({ title: "Gostei", message: "Entre com uma conta do YouTube para curtir vídeos." })
+        return
+    end if
+    input = {
+        profile: profile
+        videoId: content.videoId
+        like: not m.buttonRow.liked
+        player: m.top
+        buttonRow: m.buttonRow
+    }
+    JobSystem.QueueJob(m.top.jobQueue, Jobs.LikeJob, input, JobSystem.CreateCallback())
 end function
 
 ' Push the focus state to the renderers. The button row highlights its focused button while the BUTTON tier
@@ -1134,6 +1170,7 @@ function StartVideoContentJob(videoContentNode as object)
     end if
 
     m.top.content = videoContentNode
+    m.buttonRow.liked = false
     m.top.content.ObserveField("title", FuncName(OnContentMetaChange))
     m.top.content.ObserveField("secondaryTitle", FuncName(OnContentMetaChange))
     UpdateOverlayMeta()

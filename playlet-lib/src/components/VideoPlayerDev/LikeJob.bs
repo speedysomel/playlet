@@ -1,0 +1,39 @@
+import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
+import "pkg:/components/Services/Innertube/LikeEndpoint.bs"
+import "pkg:/source/utils/StringUtils.bs"
+
+@job("LikeJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+
+    if JobIsCancelled()
+        JobCancel()
+        return
+    end if
+
+    auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(input.profile)
+    if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
+        JobError("No usable access token to like the video: " + auth.state)
+        return
+    end if
+
+    options = { "accessToken": auth.token }
+    if not StringUtils.IsNullOrEmpty(auth.activeIdentifyToken)
+        options.onBehalfOfUser = auth.activeIdentifyToken
+    end if
+
+    request = Innertube.CreateLikeRequest(input.videoId, input.like, options)
+    request.Header("Authorization", "Bearer " + auth.token)
+    request.Cancellation(JobGetCancellation())
+
+    response = request.Await()
+    if not response.IsSuccess()
+        JobError("Failed to like the video: " + response.ErrorMessage())
+        return
+    end if
+
+    ' only reflect the new state if the same video is still playing
+    if input.player.content <> invalid and input.player.content.videoId = input.videoId
+        input.buttonRow.liked = input.like
+    end if
+end function
