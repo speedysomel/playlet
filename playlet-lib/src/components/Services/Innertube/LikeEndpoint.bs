@@ -3,18 +3,13 @@ import "pkg:/source/services/HttpClient.bs"
 
 namespace Innertube
 
-    function CreateLikeRequest(videoId as string, like as boolean, options = invalid as object) as HttpClient.Request
+    function CreateLikeRequest(videoId as string, action as string, options = invalid as object) as HttpClient.Request
         deviceInfo = CreateObject("roDeviceInfo")
 
         payload = {
             "context": Innertube.CreateContext(Innertube.ClientType.Tv, deviceInfo, options)
             "target": { "videoId": videoId }
         }
-
-        action = "removelike"
-        if like
-            action = "like"
-        end if
 
         request = HttpClient.Post("https://www.youtube.com/youtubei/v1/like/" + action + "?prettyPrint=false&alt=json").JsonBody(payload)
         request.Headers(Innertube.CreateHeaders(Innertube.ClientType.Tv))

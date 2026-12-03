@@ -19,32 +19,50 @@
         <field id="playing" type="boolean" value="true" /> <!-- selects the play vs pause icon -->
         <field id="liked" type="boolean" value="false" />
         <field id="isSubscribed" type="boolean" value="false" />
+        <field id="disliked" type="boolean" value="false" />
+        <field id="saved" type="boolean" value="false" />
+        <field id="channelThumb" type="uri" alias="channelThumbPoster.uri" />
         <field id="buttonCount" type="integer" value="0" /> <!-- read-only: set in Init from m.buttons -->
         <!-- pulse the focused button's scale nudge (a press that couldn't move focus: Left/Right clamped at
              the row's ends, Up at the top tier). -->
         <field id="nudge" type="boolean" alwaysNotify="true" />
     </interface>
     <children>
-        <!-- play/pause, centered on screen (x=640). -->
-        <Group id="CenterCluster">
-            <VideoPlayerButton id="PlayPauseButton"
-                iconUri="pkg:/images/icons/player/play.png"
-                iconUri2="pkg:/images/icons/player/pause.png" />
+        <!-- Positions are fixed; focus order is set in ButtonRow.bs. -->
+        <Poster uri="pkg:/images/icons/player/pill-198.png" translation="[900,473]" width="198" height="54" blendColor="0xFFFFFF22" />
+        <Poster uri="pkg:/images/icons/player/pill-102.png" translation="[1110,473]" width="102" height="54" blendColor="0xFFFFFF22" />
+        <Group translation="[68,479]">
+            <VideoPlayerButton id="ChannelButton" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/player/channel.png" />
+            <MaskGroup translation="[4,4]" maskUri="pkg:/images/icons/player/white-circle.png" maskSize="[34,34]">
+                <Poster id="channelThumbPoster" width="34" height="34" />
+            </MaskGroup>
         </Group>
-        <!-- minimize, right-aligned to the trackbar's right edge (x=1212). -->
-        <Group id="RightCluster">
-            <VideoPlayerButton id="MinimizeButton"
-                iconUri="pkg:/images/icons/player/minimize.png" />
-            <VideoPlayerButton id="ChannelButton"
-                iconUri="pkg:/images/icons/player/channel.png" />
-            <!-- toggleState true = outline (not liked), false = filled (liked) -->
-            <VideoPlayerButton id="LikeButton"
-                iconUri="pkg:/images/icons/player/like.png"
-                iconUri2="pkg:/images/icons/player/liked.png" />
-            <!-- toggleState true = not subscribed, false = subscribed -->
-            <VideoPlayerButton id="SubscribeButton"
-                iconUri="pkg:/images/icons/player/subscribe.png"
-                iconUri2="pkg:/images/icons/player/subscribed.png" />
+        <Group translation="[120,479]">
+            <VideoPlayerButton id="DescriptionButton" backgroundColor="0xFFFFFF30" text="Descrição" />
+        </Group>
+        <Group translation="[260,479]">
+            <VideoPlayerButton id="SubscribeButton" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/player/subscribe.png" iconUri2="pkg:/images/icons/player/subscribed.png" />
+        </Group>
+        <Group translation="[608,468]">
+            <VideoPlayerButton id="PlayPauseButton" size="64" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/player/play.png" iconUri2="pkg:/images/icons/player/pause.png" />
+        </Group>
+        <Group translation="[906,479]">
+            <VideoPlayerButton id="LikeButton" backgroundColor="0x00000000" iconUri="pkg:/images/icons/player/like.png" iconUri2="pkg:/images/icons/player/liked.png" />
+        </Group>
+        <Group translation="[954,479]">
+            <VideoPlayerButton id="DislikeButton" backgroundColor="0x00000000" iconUri="pkg:/images/icons/player/dislike.png" iconUri2="pkg:/images/icons/player/disliked.png" />
+        </Group>
+        <Group translation="[1002,479]">
+            <VideoPlayerButton id="SaveButton" backgroundColor="0x00000000" iconUri="pkg:/images/icons/player/save.png" iconUri2="pkg:/images/icons/player/saved.png" />
+        </Group>
+        <Group translation="[1050,479]">
+            <VideoPlayerButton id="MinimizeButton" backgroundColor="0x00000000" iconUri="pkg:/images/icons/player/minimize.png" />
+        </Group>
+        <Group translation="[1116,479]">
+            <VideoPlayerButton id="CaptionsButton" backgroundColor="0x00000000" iconUri="pkg:/images/icons/player/cc.png" />
+        </Group>
+        <Group translation="[1164,479]">
+            <VideoPlayerButton id="SettingsButton" backgroundColor="0x00000000" iconUri="pkg:/images/icons/player/settings.png" />
         </Group>
     </children>
 </component>

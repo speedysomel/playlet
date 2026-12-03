@@ -3,6 +3,8 @@ import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.types.bs"
 import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
 import "pkg:/components/Dialog/DialogUtils.bs"
 import "pkg:/components/JobSystem/Jobs.bs"
+import "pkg:/components/Screens/HomeScreen/HomeScreenUtils.bs"
+import "pkg:/source/utils/FocusManagement.bs"
 import "pkg:/components/JobSystem/JobSystem.bs"
 import "pkg:/components/Services/Innertube/Constants.bs"
 import "pkg:/components/VideoPlayer/Lounge.bs"
@@ -69,7 +71,12 @@ function Initialize()
     m.firstFrameSeen = false
     m.showFullScreenHint = false
     m.focusTarget = PlayerCoordinatorLogic.FocusTarget.Bar
-    m.focusedButton = 0
+    m.focusedButton = PlayerCoordinatorLogic.PlayerButton.PlayPause
+    m.recommended = m.top.findNode("recommended")
+    m.titleArea = m.top.findNode("titleArea")
+    m.recommendedFocused = false
+    m.recommendedLoaded = false
+    m.settingsDialog = invalid
     m.armedTimerId = TransportController.Timer.None ' which module timer the single transportTimer holds
     m.lastCommitSeq = 0
     m.lastFinishSeq = 0
@@ -138,6 +145,10 @@ function OnNodeReady()
         notifications: m.top.notifications
         top: m.top
     })
+
+    if m.recommended <> invalid
+        m.recommended@.BindNode()
+    end if
 
     ' enableUI=false: the OS draws no chrome; we draw it all from the renderers.
     m.top.enableUI = false
@@ -304,6 +315,17 @@ function PushTransportToRenderers() as void
     ' (one RenderTiles on enter, not two).
     m.bifDisplay.transportMode = mode
     m.buttonRow.transportMode = mode
+    idle = (mode = TransportController.Mode.Idle)
+    barY = 632
+    if idle
+        barY = 420
+    else
+        ExitRecommended()
+    end if
+    m.trickPlayBar.translation = [68, barY]
+    if m.recommended <> invalid
+        m.recommended.visible = idle
+    end if
 
     ' SponsorBlock chapter label: the segment title while the cursor sits inside a segment (no-op + "" when off
     ' / no segments).
@@ -327,6 +349,17 @@ end function
 ' Key router — route intent, hold no behavior.
 '===============================================================================
 function OnKeyEvent(key as string, press as boolean) as boolean
+    ' while the recommended row holds focus, only Back/Up (leave) and Play act on the player
+    if m.recommendedFocused
+        if press and (key = RemoteKeys.Back or key = RemoteKeys.Up)
+            ExitRecommended()
+            ArmAutoHide()
+        else if press and (key = RemoteKeys.Play or key = RemoteKeys.PlayOnly)
+            OnPlayPress()
+        end if
+        return true
+    end if
+
     ' The SponsorBlock manual-skip notice outranks the focus tiers: while it is armed and on screen, OK does
     ' what the notice says (skip) no matter which tier holds focus, and Back dismisses the notice (the escape
     ' hatch for "I don't want to skip") instead of acting on the player.
@@ -347,8 +380,9 @@ function OnKeyEvent(key as string, press as boolean) as boolean
             newTarget = PlayerCoordinatorLogic.NextFocusTarget(m.focusTarget, key)
             if newTarget <> m.focusTarget
                 SetFocusTarget(newTarget)
-            else if m.focusTarget = PlayerCoordinatorLogic.FocusTarget.Buttons
-                m.buttonRow.nudge = true
+            else if key = RemoteKeys.Down
+                EnterRecommended()
+            else
                 ArmAutoHide()
             end if
             return true
@@ -556,12 +590,186 @@ function ActivateButton(index as integer) as void
         VideoQueueUtils.ToggleVideoPictureInPicture(m.videoQueue)
     else if index = PlayerCoordinatorLogic.PlayerButton.Channel
         OpenCurrentChannel()
+    else if index = PlayerCoordinatorLogic.PlayerButton.Description
+        ShowDescription()
     else if index = PlayerCoordinatorLogic.PlayerButton.Like
-        ToggleLike()
+        ToggleRating("like")
+    else if index = PlayerCoordinatorLogic.PlayerButton.Dislike
+        ToggleRating("dislike")
     else if index = PlayerCoordinatorLogic.PlayerButton.Subscribe
         ToggleSubscription()
+    else if index = PlayerCoordinatorLogic.PlayerButton.Save
+        ToggleSaved()
+    else if index = PlayerCoordinatorLogic.PlayerButton.Captions
+        ToggleCaptions()
+    else if index = PlayerCoordinatorLogic.PlayerButton.Settings
+        ShowPlayerSettings()
     end if
     SyncFocus()
+end function
+
+function ShowDescription() as void
+    content = m.top.content
+    if content = invalid
+        return
+    end if
+    text = ValidString(content.videoDescription)
+    if StringUtils.IsNullOrEmpty(text)
+        text = "Sem descrição."
+    end if
+    DialogUtils.ShowDialogEx({ title: content.title, message: text })
+end function
+
+function ToggleSaved() as void
+    content = m.top.content
+    if content = invalid or m.top.bookmarksService = invalid
+        return
+    end if
+    if m.buttonRow.saved
+        m.top.bookmarksService@.RemoveBookmark(content.videoId)
+    else
+        m.top.bookmarksService@.AddVideoBookmark(content.videoId, Tr("Videos"))
+    end if
+    m.buttonRow.saved = not m.buttonRow.saved
+end function
+
+function ToggleCaptions() as void
+    if m.top.globalCaptionMode = "On"
+        m.top.globalCaptionMode = "Off"
+    else
+        m.top.globalCaptionMode = "On"
+    end if
+end function
+
+function CaptionStateText() as string
+    if m.top.globalCaptionMode = "On"
+        return "ligadas"
+    end if
+    return "desligadas"
+end function
+
+function CurrentSpeed() as float
+    speed = ValidFloat(m.top.playbackSpeed)
+    if speed <= 0
+        return 1.0
+    end if
+    return speed
+end function
+
+function SettingsButtons() as object
+    return [
+        "Velocidade: " + Str(CurrentSpeed()).Trim() + "x"
+        "Legendas: " + CaptionStateText()
+        "Próximo idioma de legenda"
+        "Fechar"
+    ]
+end function
+
+function ShowPlayerSettings() as void
+    dialog = DialogUtils.ShowDialogEx({ title: "Configurações", buttons: SettingsButtons() })
+    if dialog = invalid
+        return
+    end if
+    m.settingsDialog = dialog
+    dialog.observeField("buttonSelected", FuncName(OnSettingsSelected))
+end function
+
+function OnSettingsSelected() as void
+    dialog = m.settingsDialog
+    if dialog = invalid
+        return
+    end if
+    index = dialog.buttonSelected
+    if index = 0
+        speeds = [0.75, 1.0, 1.25, 1.5, 2.0]
+        nextSpeed = speeds[0]
+        for each speed in speeds
+            if speed > CurrentSpeed() + 0.01
+                nextSpeed = speed
+                exit for
+            end if
+        end for
+        m.top.playbackSpeed = nextSpeed
+    else if index = 1
+        ToggleCaptions()
+    else if index = 2
+        SelectNextSubtitleTrack()
+    else
+        dialog.unobserveField("buttonSelected")
+        dialog.close = true
+        m.settingsDialog = invalid
+        return
+    end if
+    dialog.buttons = SettingsButtons()
+end function
+
+function SelectNextSubtitleTrack() as void
+    tracks = m.top.availableSubtitleTracks
+    if tracks = invalid or tracks.Count() = 0
+        return
+    end if
+    nextIndex = 0
+    for i = 0 to tracks.Count() - 1
+        if tracks[i].TrackName = m.top.subtitleTrack
+            nextIndex = (i + 1) mod tracks.Count()
+        end if
+    end for
+    m.top.subtitleTrack = tracks[nextIndex].TrackName
+    m.top.globalCaptionMode = "On"
+end function
+
+function EnterRecommended() as void
+    content = invalid
+    if m.recommended <> invalid
+        content = m.recommended.content
+    end if
+    if content = invalid or content.getChildCount() = 0
+        m.buttonRow.nudge = true
+        ArmAutoHide()
+        return
+    end if
+    m.recommendedFocused = true
+    m.autoHide.control = "stop"
+    m.titleArea.visible = false
+    m.trickPlayBar.visible = false
+    m.buttonRow.visible = false
+    m.recommended.translation = [0, 200]
+    m.recommended.showRowLabel = [true]
+    m.recommended.drawFocusFeedback = true
+    NodeSetFocus(m.recommended, true)
+end function
+
+function ExitRecommended() as void
+    if not m.recommendedFocused
+        return
+    end if
+    m.recommendedFocused = false
+    m.titleArea.visible = true
+    m.trickPlayBar.visible = true
+    m.buttonRow.visible = true
+    m.recommended.translation = [0, 550]
+    m.recommended.showRowLabel = [false]
+    m.recommended.drawFocusFeedback = false
+    if m.recommended.isInFocusChain()
+        NodeSetFocus(m.top, true)
+    end if
+end function
+
+' Fill the row once, and refresh the per-video button states.
+function SyncPlayerDetails() as void
+    content = m.top.content
+    if content = invalid
+        return
+    end if
+    m.buttonRow.channelThumb = ValidString(content.channelThumb)
+    if m.top.bookmarksService <> invalid
+        saved = m.top.bookmarksService.content
+        m.buttonRow.saved = saved <> invalid and saved.findNode(content.videoId) <> invalid
+    end if
+    if m.recommended <> invalid and not m.recommendedLoaded
+        m.recommendedLoaded = true
+        m.recommended.feeds = HomeScreenUtils.GetFeed("libpkg:/config/player_layout.yaml", {})
+    end if
 end function
 
 ' Shrink the player and open the channel of the current video behind it.
@@ -576,18 +784,22 @@ function OpenCurrentChannel() as void
     ChannelUtils.Open(channel, m.top.appController)
 end function
 
-' Like / remove like. Only YouTube accounts support it (Invidious has no like API).
-function ToggleLike() as void
+' Like / dislike (pressing the active one removes it). Only YouTube accounts support it.
+function ToggleRating(rating as string) as void
     content = m.top.content
     profile = m.top.profilesService.currentProfile
     if content = invalid or profile = invalid or profile.type <> "youtube"
-        DialogUtils.ShowDialogEx({ title: "Gostei", message: "Entre com uma conta do YouTube para curtir vídeos." })
+        DialogUtils.ShowDialogEx({ title: "Avaliar", message: "Entre com uma conta do YouTube para avaliar vídeos." })
         return
+    end if
+    action = rating
+    if (rating = "like" and m.buttonRow.liked) or (rating = "dislike" and m.buttonRow.disliked)
+        action = "removelike"
     end if
     input = {
         profile: profile
         videoId: content.videoId
-        like: not m.buttonRow.liked
+        action: action
         player: m.top
         buttonRow: m.buttonRow
     }
@@ -779,6 +991,7 @@ function HideChrome() as void
     if m.chromeMode = ChromeMode.Hidden or m.chromeMode = ChromeMode.FadingOut
         return
     end if
+    ExitRecommended()
     m.autoHide.control = "stop"
     m.chromeFadeIn.control = "stop"
     m.chromeMode = ChromeMode.FadingOut
@@ -788,6 +1001,7 @@ end function
 
 ' Hide the chrome immediately (no fade). Used on minimize so no UI lingers in the PiP window.
 function HideChromeNow() as void
+    ExitRecommended()
     m.chromeFadeIn.control = "stop"
     m.chromeFadeOut.control = "stop"
     m.autoHide.control = "stop"
@@ -805,7 +1019,7 @@ end function
 
 function OnAutoHideFire() as void
     ' auto-hide ONLY when no transport is active (a rewound-sit / scrub keeps the chrome up).
-    if m.transport.transportMode = TransportController.Mode.Idle
+    if m.transport.transportMode = TransportController.Mode.Idle and not m.recommendedFocused
         HideChrome()
     end if
 end function
@@ -1227,6 +1441,10 @@ function StartVideoContentJob(videoContentNode as object)
 
     m.top.content = videoContentNode
     m.buttonRow.liked = false
+    m.buttonRow.disliked = false
+    m.buttonRow.saved = false
+    m.buttonRow.channelThumb = ""
+    ExitRecommended()
     ResetPlayerSubscription()
     m.top.content.ObserveField("title", FuncName(OnContentMetaChange))
     m.top.content.ObserveField("secondaryTitle", FuncName(OnContentMetaChange))
@@ -1270,6 +1488,7 @@ function OnVideoContentJobDone(event as object) as void
 
     LogInfo("VideoContentJob success, url=", content.url)
     FetchPlayerSubscription()
+    SyncPlayerDetails()
 
     metadata = content.metadata
 
@@ -1621,6 +1840,9 @@ function OnClose() as void
     m.liveEdgeClock.control = "stop"
     m.fullScreenHintTimer.control = "stop"
     m.clock.dispose = true
+    if m.recommended <> invalid
+        m.recommended.dispose = true
+    end if
 
     if m.videoContentJob <> invalid
         m.videoContentJob.cancel = true

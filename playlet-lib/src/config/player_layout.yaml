@@ -1,0 +1,15 @@
+- title: Recommended
+  id: recommended
+  feedSources:
+    - id: inv_auth_recommended
+      title: Recommended
+      apiType: Invidious
+      endpoint: auth_recommended
+
+- title: Popular
+  id: popular
+  feedSources:
+    - id: inv_popular
+      title: Popular
+      apiType: Invidious
+      endpoint: popular

@@ -1,3 +1,4 @@
+import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
 import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
 import "pkg:/components/Dialog/DialogUtils.bs"
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
@@ -120,6 +121,7 @@ function ExecuteJob() as void
     if not StringUtils.IsNullOrEmpty(author)
         contentNode.secondaryTitle = metadata.author
     end if
+    AddPlayerDetails(contentNode, metadata)
     contentNode.live = metadata.liveNow
 
     ' Identifies this video load (one metadata fetch).
@@ -510,4 +512,35 @@ function SetCaptions(metadata as object, service as object, contentNode as objec
 
     contentNode.ClosedCaptions = True
     contentNode.SubtitleTracks = subtitleTracks
+end function
+
+' Extra facts the player chrome shows: "channel • views • date", the channel picture and the description.
+function AddPlayerDetails(contentNode as object, metadata as object) as void
+    parts = []
+    if not StringUtils.IsNullOrEmpty(metadata.author)
+        parts.push(metadata.author)
+    end if
+    if ValidInt(metadata.viewCount) > 0
+        parts.push(InvidiousContent.VideoGetViewCountText(metadata))
+    end if
+    if not StringUtils.IsNullOrEmpty(metadata.publishedText)
+        parts.push(metadata.publishedText)
+    end if
+    if parts.Count() > 0
+        contentNode.secondaryTitle = parts.Join("  •  ")
+    end if
+    thumb = ValidString(InvidiousContent.GetChannelThumbnail(metadata.authorThumbnails))
+    if thumb.StartsWith("pkg:")
+        thumb = ""
+    else if thumb.StartsWith("//")
+        thumb = "https:" + thumb
+    end if
+    details = {
+        channelThumb: thumb
+        videoDescription: ValidString(metadata.description)
+    }
+    if not StringUtils.IsNullOrEmpty(metadata.authorId)
+        details.authorId = metadata.authorId
+    end if
+    contentNode.update(details, true)
 end function

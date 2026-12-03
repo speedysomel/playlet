@@ -47,11 +47,16 @@ namespace PlayerCoordinatorLogic
     ' The buttons in the row above the trackbar, in focus order (the index). The COUNT is owned by ButtonRow
     ' (m.buttons / its buttonCount field) — there is no separate count constant to keep in sync.
     enum PlayerButton
-        PlayPause = 0
-        Minimize = 1
-        Channel = 2
-        Like = 3
-        Subscribe = 4
+        Channel = 0
+        Description = 1
+        Subscribe = 2
+        PlayPause = 3
+        Like = 4
+        Dislike = 5
+        Save = 6
+        Minimize = 7
+        Captions = 8
+        Settings = 9
     end enum
 
     ' The two focus targets above/at the trackbar: the bar itself (Left/Right scrub, the cursor grows) and the
@@ -168,10 +173,10 @@ namespace PlayerCoordinatorLogic
     ' Move focus between the tiers: Down goes buttons -> bar; Up goes bar -> buttons. No wrap (the buttons are
     ' the top tier, the bar the bottom).
     function NextFocusTarget(current as integer, key as string) as integer
-        if key = RemoteKeys.Down and current = FocusTarget.Buttons
-            return FocusTarget.Bar
-        else if key = RemoteKeys.Up and current = FocusTarget.Bar
+        if key = RemoteKeys.Down and current = FocusTarget.Bar
             return FocusTarget.Buttons
+        else if key = RemoteKeys.Up and current = FocusTarget.Buttons
+            return FocusTarget.Bar
         end if
         return current
     end function

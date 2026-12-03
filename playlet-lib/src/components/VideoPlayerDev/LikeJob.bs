@@ -22,7 +22,7 @@ function ExecuteJob() as void
         options.onBehalfOfUser = auth.activeIdentifyToken
     end if
 
-    request = Innertube.CreateLikeRequest(input.videoId, input.like, options)
+    request = Innertube.CreateLikeRequest(input.videoId, input.action, options)
     request.Header("Authorization", "Bearer " + auth.token)
     request.Cancellation(JobGetCancellation())
 
@@ -34,6 +34,7 @@ function ExecuteJob() as void
 
     ' only reflect the new state if the same video is still playing
     if input.player.content <> invalid and input.player.content.videoId = input.videoId
-        input.buttonRow.liked = input.like
+        input.buttonRow.liked = (input.action = "like")
+        input.buttonRow.disliked = (input.action = "dislike")
     end if
 end function

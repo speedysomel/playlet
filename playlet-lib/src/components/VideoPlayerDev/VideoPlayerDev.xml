@@ -25,6 +25,7 @@
         <field id="webServer" type="node" bind="../../WebServer" />
         <field id="loungeService" type="node" bind="../../LoungeService" />
         <field id="profilesService" type="node" bind="../../ProfilesService" />
+        <field id="bookmarksService" type="node" bind="/BookmarksService" />
         <field id="previousPlayer" type="node" />
         <!-- PiP rects: minRect/maxRect drive width/height/translation. -->
         <field id="minRect" type="rect2D" value="[834,460,426,240]" />
@@ -105,11 +106,29 @@
                 <Clock id="clock" />
             </Group>
 
-            <TrickPlayBar id="trickPlayBar" translation="[68, 632]" />
+            <TrickPlayBar id="trickPlayBar" translation="[68, 420]" />
 
             <!-- Round-icon control buttons above the trackbar; virtual focus, self-positions its clusters,
                  visible only while idle + chrome up. -->
             <ButtonRow id="buttonRow" />
+
+            <!-- Recommended videos: peeks under the buttons; Down moves real focus into it. -->
+            <VideoRowList
+                id="recommended"
+                itemComponentName="RowCell"
+                translation="[0,550]"
+                numRows="2"
+                rowitemSize="[[350,196]]"
+                rowItemSpacing="[[25,0]]"
+                itemSize="[1280,326]"
+                itemSpacing="[0,65]"
+                rowLabelOffset="[[90,20]]"
+                focusXOffset="[90]"
+                showRowLabel="[false]"
+                drawFocusFeedback="false"
+                rowFocusAnimationStyle="floatingfocus"
+                variableWidthItems="true"
+                focusBitmapUri="pkg:/images/focus-glow-padding-30.$$RES$$.9.png" />
         </Group>
 
         <!-- ===================== LoadBufferSpinner (OUTSIDE Chrome) ===================== -->

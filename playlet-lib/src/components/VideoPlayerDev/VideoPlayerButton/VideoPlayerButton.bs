@@ -9,6 +9,20 @@ function Init()
     m.icon = m.top.findNode("icon")
     m.icon2 = m.top.findNode("icon2")
     m.anchor = m.top.findNode("anchor")
+    m.textLabel = m.top.findNode("textLabel")
+    width = m.top.size
+    height = m.top.size
+    if m.top.text <> ""
+        width = 130
+        m.background.uri = "pkg:/images/icons/player/pill-130.png"
+    end if
+    m.background.width = width
+    m.background.height = height
+    for each node in [m.icon, m.icon2]
+        node.width = m.top.size
+        node.height = m.top.size
+    end for
+    m.textLabel.text = m.top.text
     m.nudgeAnim = m.top.findNode("nudgeAnim")
     ' scale about the button center so the pulse grows evenly.
     m.anchor.scaleRotateCenter = [m.background.width / 2, m.background.height / 2]
@@ -47,6 +61,7 @@ function Repaint() as void
     end if
     m.icon.blendColor = iconColor
     m.icon2.blendColor = iconColor
+    m.textLabel.color = iconColor
 
     m.icon.visible = m.top.toggleState
     m.icon2.visible = not m.top.toggleState
