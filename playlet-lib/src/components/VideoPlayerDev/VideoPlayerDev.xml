@@ -116,6 +116,8 @@
             <VideoRowList
                 id="recommended"
                 playHighlighted="true"
+                inactive="true"
+                focusable="false"
                 itemComponentName="RowCell"
                 translation="[0,530]"
                 numRows="2"

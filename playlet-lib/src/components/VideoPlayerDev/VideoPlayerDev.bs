@@ -148,6 +148,7 @@ function OnNodeReady()
 
     if m.recommended <> invalid
         m.recommended@.BindNode()
+        m.recommended.observeField("strayOk", FuncName(OnStrayOk))
     end if
 
     ' enableUI=false: the OS draws no chrome; we draw it all from the renderers.
@@ -735,6 +736,8 @@ function EnterRecommended() as void
     m.buttonRow.visible = false
     m.recommended.translation = [0, 200]
     m.recommended.drawFocusFeedback = true
+    m.recommended.inactive = false
+    m.recommended.focusable = true
     NodeSetFocus(m.recommended, true)
 end function
 
@@ -748,9 +751,24 @@ function ExitRecommended() as void
     m.buttonRow.visible = true
     m.recommended.translation = [0, 530]
     m.recommended.drawFocusFeedback = false
+    m.recommended.inactive = true
     if m.recommended.isInFocusChain()
-        NodeSetFocus(m.top, true)
+        TakeFocusFromRecommended()
     end if
+    m.recommended.focusable = false
+end function
+
+' Release the row's focus explicitly before claiming it, so OK can't stay with the row.
+function TakeFocusFromRecommended() as void
+    NodeSetFocus(m.recommended, false)
+    NodeSetFocus(m.top, true)
+end function
+
+' OK reached the row although the user had left it: it was meant for the player.
+function OnStrayOk() as void
+    TakeFocusFromRecommended()
+    OnKeyEvent(RemoteKeys.Ok, true)
+    OnKeyEvent(RemoteKeys.Ok, false)
 end function
 
 ' Fill the row once, and refresh the per-video button states.

@@ -352,6 +352,10 @@ function OnKeyEvent(key as string, press as boolean) as boolean
 
     if key = RemoteKeys.Ok and not press
         ' item was selected, but was not a long press, this is a request to open the video/channel/playlist
+        if m.top.inactive
+            m.top.strayOk = true
+            return true
+        end if
         index = m.top.rowItemSelected
         if m.top.playHighlighted and m.pressedIndex <> invalid
             index = m.pressedIndex

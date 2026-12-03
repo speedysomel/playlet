@@ -7,6 +7,9 @@
         <field id="bookmarksService" type="node" bind="/BookmarksService" />
         <field id="jobQueue" type="node" bind="/JobQueue" />
         <field id="screen" type="node" />
+        <!-- true: OK must not open a card; the host is told through strayOk -->
+        <field id="inactive" type="boolean" value="false" />
+        <field id="strayOk" type="boolean" alwaysNotify="true" />
         <!-- act on the card highlighted when OK went down -->
         <field id="playHighlighted" type="boolean" value="false" />
         <field id="feeds" type="array" onChange="OnFeedsChange" />
