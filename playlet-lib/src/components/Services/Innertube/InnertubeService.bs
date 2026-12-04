@@ -357,6 +357,8 @@ namespace InnertubeService
     function GetSubscribedChannels(options as object, info = {} as object) as object
         channels = []
         seen = {}
+        ' channel name -> one of its videos, for cards without a channel id
+        unresolved = {}
         pageOptions = {}
         pageOptions.Append(options)
 
@@ -388,7 +390,11 @@ namespace InnertubeService
                 end if
                 info.videos = ValidInt(info.videos) + ValidArray(feed.items).Count()
                 for each item in ValidArray(feed.items)
-                    AddChannel(item.authorId, GetItemAuthor(item), channels, seen)
+                    author = GetItemAuthor(item)
+                    if ValidString(item.authorId) = "" and author <> "" and ValidString(item.videoId) <> ""
+                        unresolved[author] = item.videoId
+                    end if
+                    AddChannel(item.authorId, author, channels, seen)
                 end for
             end for
 
@@ -398,7 +404,61 @@ namespace InnertubeService
             pageOptions.continuation = continuation
         end for
 
+        known = {}
+        for each channel in channels
+            known[channel.author] = true
+        end for
+        lookups = 0
+        for each author in unresolved
+            if lookups >= 40
+                exit for
+            end if
+            if not known.DoesExist(author)
+                lookups += 1
+                AddVideoOwner(unresolved[author], channels, seen)
+            end if
+        end for
+
         return channels
+    end function
+
+    ' The channel that uploaded a video, taken from its watch page
+    function AddVideoOwner(videoId as string, channels as object, seen as object) as void
+        response = Innertube.CreateNextRequest({ "videoId": videoId }).Await()
+        if not response.IsSuccess()
+            return
+        end if
+        owner = FindKey(response.Json(), "videoownerrenderer", 0)
+        if owner = invalid
+            return
+        end if
+        AddChannel(ObjectUtils.Dig(owner, ["navigationEndpoint", "browseEndpoint", "browseId"]), Innertube.ParseText(ObjectUtils.Dig(owner, ["title"])), channels, seen, ObjectUtils.Dig(owner, ["thumbnail", "thumbnails"]))
+    end function
+
+    ' The first value stored under a key (given in lowercase) anywhere in a response
+    function FindKey(node as object, wanted as string, depth as integer) as object
+        if depth > 40
+            return invalid
+        end if
+        if IsArray(node)
+            for each child in node
+                found = FindKey(child, wanted, depth + 1)
+                if found <> invalid
+                    return found
+                end if
+            end for
+        else if IsAssociativeArray(node)
+            for each key in node
+                if LCase(key) = wanted
+                    return node[key]
+                end if
+                found = FindKey(node[key], wanted, depth + 1)
+                if found <> invalid
+                    return found
+                end if
+            end for
+        end if
+        return invalid
     end function
 
     function AddChannel(authorId as dynamic, author as dynamic, channels as object, seen as object, thumbnails = invalid as dynamic) as void
