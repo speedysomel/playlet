@@ -144,5 +144,19 @@
         <!-- Coordinator pulses `trigger` only on an explicit pause-from-playing, `cancel` on resume. Not chrome-gated. -->
         <LargePause id="largePause" />
 
+        <!-- settings side panel; owns the focus while visible -->
+        <Group id="settingsPanel" visible="false">
+            <Rectangle translation="[800,0]" width="480" height="720" color="0x181818F2" />
+            <Label id="settingsTitle" translation="[830,50]" width="420" color="0xEBEBEBFF" font="font:LargeBoldSystemFont" />
+            <LabelList
+                id="settingsList"
+                translation="[830,130]"
+                itemSize="[420,50]"
+                numRows="10"
+                vertFocusAnimationStyle="floatingFocus"
+                color="0xEBEBEBFF"
+                focusedColor="0x262626FF" />
+        </Group>
+
     </children>
 </component>

@@ -1,10 +1,11 @@
 function Init()
     m.top.useHomeLayout = false
+    m.top.observeField("visible", FuncName(OnLibraryVisible))
     m.top.shelfBrowseId = ""
     m.top.feedFile = "libpkg:/config/library_layout.yaml"
     m.top.headerActions = [
-        { title: "Histórico", action: "row:watch_history", color: "#5B4FC7FF" }
-        { title: "Assistir mais tarde", action: "playlist:WL", color: "#0F7C99FF" }
+        { title: "Histórico", action: "row:local_history", color: "#5B4FC7FF" }
+        { title: "Assistir mais tarde", action: "row:local_watch_later", color: "#0F7C99FF" }
         { title: "Playlists", action: "row:playlists", color: "#127A6AFF" }
         { title: "Vídeos com Gostei", action: "playlist:LL", color: "#9C7A10FF" }
         { title: "Música", action: "screen:MusicScreen", color: "#A83B32FF" }
@@ -12,4 +13,11 @@ function Init()
         { title: "Filmes e TV", action: "screen:MoviesScreen", color: "#A9601AFF" }
         { title: "Favoritos", action: "screen:BookmarksScreen", color: "#3A5A80FF" }
     ]
+end function
+
+' the lists change while other screens are open
+function OnLibraryVisible() as void
+    if m.top.visible and m.rowList <> invalid and m.rowList.content <> invalid
+        m.rowList@.Refresh(invalid)
+    end if
 end function

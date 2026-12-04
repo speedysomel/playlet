@@ -1,31 +1,61 @@
 import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
+import "pkg:/source/utils/LocalLists.bs"
 import "pkg:/source/utils/StringUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 @job("SubscriptionChannelsJob")
 function ExecuteJob() as void
     input = JobGetInput()
-
-    auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(input.profile)
-    if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
-        JobError("No usable access token to list subscriptions: " + auth.state)
-        return
-    end if
-
-    service = new Invidious.InvidiousService(input.invidious)
-    response = service.GetSubscriptions(auth, JobGetCancellation())
-    channels = response.Json()
-    if not response.IsSuccess() or not IsArray(channels)
-        JobError("Failed to list subscriptions: " + response.ErrorMessage())
-        return
-    end if
-
+    channels = []
     watched = {}
-    if input.profile.type = "youtube"
-        watched = CountWatchedChannels(auth)
+    problem = ""
+
+    try
+        if input.profile = invalid
+            problem = "Nenhuma conta conectada. Abra Perfil, no topo da barra lateral."
+        else
+            auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(input.profile)
+            if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
+                problem = "A conta precisa de novo login (" + ValidString(auth.state) + ")."
+            else if input.profile.type = "youtube"
+                options = AccountOptions(auth)
+                info = {}
+                channels = InnertubeService.GetSubscribedChannels(options, info)
+                if channels.Count() = 0
+                    problem = "YouTube sem canais. Erro: " + ValidString(info.error) + " | páginas " + ValidInt(info.pages).ToStr() + ", abas " + ValidInt(info.tabs).ToStr() + ", vídeos " + ValidInt(info.videos).ToStr()
+                end if
+                watched = CountWatchedChannels(auth)
+            else
+                service = new Invidious.InvidiousService(input.invidious)
+                response = service.GetSubscriptions(auth, JobGetCancellation())
+                json = response.Json()
+                if response.IsSuccess() and IsArray(json)
+                    channels = json
+                else
+                    problem = "Falha ao listar inscrições: " + ValidString(response.ErrorMessage())
+                end if
+            end if
+        end if
+    catch error
+        problem = "Erro ao listar inscrições: " + ValidString(error.message)
+    end try
+
+    for each video in LocalLists.GetItems(LocalLists.HISTORY)
+        id = ValidString(video.authorId)
+        if id <> ""
+            watched[id] = ValidInt(watched[id]) + 1
+        end if
+    end for
+
+    if channels.Count() = 0
+        channels = ChannelsFromThisTv()
+        if channels.Count() > 0
+            problem += " Mostrando canais assistidos nesta TV."
+        end if
     end if
+    input.screen.status = problem
 
     ' most watched first (up to 6), then everything else from A to Z
     ranked = []
@@ -68,12 +98,26 @@ function ExecuteJob() as void
     JobSuccess()
 end function
 
-function CountWatchedChannels(auth as object) as object
-    counts = {}
+function AccountOptions(auth as object) as object
     options = { accessToken: auth.token }
     if not StringUtils.IsNullOrEmpty(auth.activeIdentifyToken)
         options.onBehalfOfUser = auth.activeIdentifyToken
     end if
+    return options
+end function
+
+function ChannelsFromThisTv() as object
+    channels = []
+    seen = {}
+    for each video in LocalLists.GetItems(LocalLists.HISTORY)
+        InnertubeService.AddChannel(video.authorId, video.author, channels, seen)
+    end for
+    return channels
+end function
+
+function CountWatchedChannels(auth as object) as object
+    counts = {}
+    options = AccountOptions(auth)
     for page = 1 to 3
         result = InnertubeService.GetWatchHistory(options)
         if result.error <> invalid

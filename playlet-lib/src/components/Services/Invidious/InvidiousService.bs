@@ -759,6 +759,9 @@ namespace Invidious
             url = `${auth.serverUrl}${Invidious.AUTH_SUBSCRIPTIONS}`
             request = HttpClient.Get(url)
             request.Headers(m.GetAuthenticationHeaders(auth.token))
+            if not StringUtils.IsNullOrEmpty(auth.activeIdentifyToken)
+                request.QueryParam("activeIdentifyToken", auth.activeIdentifyToken)
+            end if
             request.Cancellation(cancellation)
 
             response = request.Await()

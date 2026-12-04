@@ -10,14 +10,14 @@ function ExecuteJob() as void
     input = JobGetInput()
     profile = input.profile
     if profile = invalid or profile.type <> "youtube"
-        ShowResult("Entre com uma conta do YouTube para usar Assistir mais tarde.")
+        ShowResult(input.remove ? "Removido desta TV." : "Salvo nesta TV. Entre com uma conta do YouTube para salvar na conta.")
         JobSuccess()
         return
     end if
 
     auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(profile)
     if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
-        ShowResult("Entre novamente na sua conta do YouTube.")
+        ShowResult("Guardado só nesta TV. Entre novamente na sua conta do YouTube.")
         JobError("No usable access token for watch later: " + auth.state)
         return
     end if
@@ -38,7 +38,7 @@ function ExecuteJob() as void
         succeeded = IsAssociativeArray(json) and ValidString(json["status"]) = "STATUS_SUCCEEDED"
     end if
     if not succeeded
-        ShowResult("Não foi possível alterar Assistir mais tarde.")
+        ShowResult("Alterado nesta TV, mas a conta do YouTube recusou: " + ValidString(response.ErrorMessage()))
         JobError("Failed to edit watch later: " + response.ErrorMessage())
         return
     end if

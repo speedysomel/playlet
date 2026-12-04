@@ -3,6 +3,7 @@ import "pkg:/components/Services/Innertube/InnertubeService.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
 import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
 import "pkg:/components/VideoFeed/FeedLoadState.bs"
+import "pkg:/source/utils/LocalLists.bs"
 import "pkg:/source/utils/Logging.bs"
 import "pkg:/source/utils/StringUtils.bs"
 import "pkg:/source/utils/Types.bs"
@@ -43,6 +44,18 @@ function ExecuteJob() as void
         contentNode.appendChild(header)
     end if
 
+    isLibrary = input.browseId = ""
+    if isLibrary
+        AddLocalRow(contentNode, LocalLists.HISTORY, "Histórico (nesta TV)", instance)
+        AddLocalRow(contentNode, LocalLists.WATCH_LATER, "Assistir mais tarde (nesta TV)", instance)
+        if input.profile = invalid
+            row = CreateStaticRow(contentNode, "Playlists e Gostei precisam da sua conta")
+            tile = row.createChild("ActionContentNode")
+            tile.title = "Entrar na conta"
+            tile.action = "screen:ProfileScreen"
+        end if
+    end if
+
     shelfRows = 0
     for each shelf in shelves
         row = CreateObject("roSGNode", "FeedContentNode")
@@ -62,6 +75,9 @@ function ExecuteJob() as void
     end for
 
     for each feed in input.feeds
+        if isLibrary and input.profile = invalid
+            exit for
+        end if
         if input.browseId = "FEwhat_to_watch"
             ' the account shelves replace the generic rows
             if shelfRows > 0 and feed.id <> "subscriptions"
@@ -82,6 +98,28 @@ function ExecuteJob() as void
 
     input.node.content = contentNode
     JobSuccess()
+end function
+
+function CreateStaticRow(contentNode as object, title as string) as object
+    row = contentNode.createChild("FeedContentNode")
+    row.title = title
+    row.feedSources = []
+    row.loadState = FeedLoadState.Loaded
+    return row
+end function
+
+function AddLocalRow(contentNode as object, key as string, title as string, instance as dynamic) as void
+    row = CreateStaticRow(contentNode, title)
+    row.id = key
+    for each item in LocalLists.GetItems(key)
+        itemNode = InvidiousContent.ToRowCellContentNode(item, instance)
+        if itemNode <> invalid
+            row.appendChild(itemNode)
+        end if
+    end for
+    if row.getChildCount() = 0
+        row.createChild("ActionContentNode").title = "Nada aqui ainda"
+    end if
 end function
 
 function LoadShelves(input as object) as object

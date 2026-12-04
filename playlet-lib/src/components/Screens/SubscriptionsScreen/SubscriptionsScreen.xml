@@ -4,6 +4,7 @@
         <field id="invidious" type="node" bind="/Invidious" />
         <field id="profilesService" type="node" bind="/ProfilesService" />
         <field id="jobQueue" type="node" bind="/JobQueue" />
+        <field id="status" type="string" alias="statusLabel.text" />
         <field id="channels" type="array" onChange="OnChannelsChange" />
         <field id="avatar" type="assocarray" alwaysNotify="true" onChange="OnAvatarChange" />
     </interface>
@@ -34,6 +35,10 @@
             rowFocusAnimationStyle="floatingfocus"
             variableWidthItems="true"
             focusBitmapUri="pkg:/images/focus-glow-padding-30.$$RES$$.9.png" />
+        <!-- why the account list is missing, when it is -->
+        <Label id="statusLabel" translation="[400,30]" width="850" height="40" wrap="true" maxLines="2" color="0xEBEBEBFF">
+            <Font role="font" uri="font:SystemFontFile" size="17" />
+        </Label>
         <!-- wait for the highlight to settle before loading a channel -->
         <Timer id="selectTimer" duration="0.6" />
     </children>

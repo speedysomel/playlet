@@ -354,7 +354,7 @@ namespace InnertubeService
     end function
 
     ' Channels of the subscriptions page: its per-channel tabs, plus the authors of the first feed pages.
-    function GetSubscribedChannels(options as object) as object
+    function GetSubscribedChannels(options as object, info = {} as object) as object
         channels = []
         seen = {}
         pageOptions = {}
@@ -365,14 +365,20 @@ namespace InnertubeService
             request.Header("Authorization", "Bearer " + options.accessToken)
             response = request.Await()
             if not response.IsSuccess()
+                info.error = response.ErrorMessage()
                 exit for
             end if
             data = response.Json()
             if data = invalid
+                info.error = "resposta vazia"
                 exit for
             end if
 
+            info.pages = page
             CollectChannelTabs(data, channels, seen, 0)
+            if page = 1
+                info.tabs = channels.Count()
+            end if
 
             feeds = Innertube.ParseResponseDataForFeeds(data, { request: request, browseId: "FEsubscriptions" })
             continuation = invalid
@@ -380,6 +386,7 @@ namespace InnertubeService
                 if continuation = invalid
                     continuation = feed.continuation
                 end if
+                info.videos = ValidInt(info.videos) + ValidArray(feed.items).Count()
                 for each item in ValidArray(feed.items)
                     AddChannel(item.authorId, item.author, channels, seen)
                 end for
@@ -419,8 +426,8 @@ namespace InnertubeService
         else if IsAssociativeArray(node)
             tabData = node["tabRenderer"]
             if tabData <> invalid
-                title = tabData["title"]
-                if IsString(title)
+                title = Innertube.ParseText(tabData["title"])
+                if title <> ""
                     AddChannel(ObjectUtils.Dig(tabData, ["endpoint", "browseEndpoint", "browseId"]), title, channels, seen, ObjectUtils.Dig(tabData, ["thumbnail", "thumbnails"]))
                 end if
             end if

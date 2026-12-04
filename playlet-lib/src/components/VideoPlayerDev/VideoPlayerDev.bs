@@ -14,6 +14,7 @@ import "pkg:/components/VideoPlayerDev/SponsorBlockController.bs"
 import "pkg:/components/VideoPlayerDev/TransportController.bs"
 import "pkg:/components/VideoPlayerDev/VideoNode.bs"
 import "pkg:/components/VideoQueue/VideoQueueUtils.bs"
+import "pkg:/source/utils/LocalLists.bs"
 import "pkg:/source/utils/Locale.bs"
 import "pkg:/source/utils/Logging.bs"
 import "pkg:/source/utils/RemoteKeys.bs"
@@ -77,7 +78,11 @@ function Initialize()
     m.recommendedLoaded = false
     m.repeatVideo = false
     m.gridJob = invalid
-    m.settingsDialog = invalid
+    m.settingsPage = ""
+    m.settingsEntries = []
+    m.settingsPanel = m.top.findNode("settingsPanel")
+    m.settingsTitle = m.top.findNode("settingsTitle")
+    m.settingsList = m.top.findNode("settingsList")
     m.armedTimerId = TransportController.Timer.None ' which module timer the single transportTimer holds
     m.lastCommitSeq = 0
     m.lastFinishSeq = 0
@@ -138,6 +143,9 @@ end function
 
 ' Called by AutoBind once the bound interface fields (container, jobQueue, services, ...) resolve.
 function OnNodeReady()
+    if m.settingsList <> invalid
+        m.settingsList.observeField("itemSelected", FuncName(OnSettingsSelected))
+    end if
 
     ' Created here, not Init, because it needs AutoBind-resolved deps (jobQueue / preferences / notifications).
     m.sponsorblock = new SponsorBlockController.Controller({
@@ -352,6 +360,18 @@ end function
 ' Key router — route intent, hold no behavior.
 '===============================================================================
 function OnKeyEvent(key as string, press as boolean) as boolean
+    ' the open settings panel takes every key the list did not use
+    if m.settingsPage <> ""
+        if press and (key = RemoteKeys.Back or key = RemoteKeys.Left)
+            if m.settingsPage = "main"
+                CloseSettings()
+            else
+                ShowSettingsPage("main")
+            end if
+        end if
+        return true
+    end if
+
     ' while the recommended row holds focus, only Back/Up (leave) and Play act on the player
     if m.recommendedFocused
         if press and (key = RemoteKeys.Back or key = RemoteKeys.Up)
@@ -625,15 +645,28 @@ end function
 
 function ToggleSaved() as void
     content = m.top.content
-    if content = invalid or m.top.bookmarksService = invalid
+    if content = invalid
         return
     end if
-    if m.buttonRow.saved
-        m.top.bookmarksService@.RemoveBookmark(content.videoId)
+    videoId = ValidString(content.videoId)
+    remove = m.buttonRow.saved
+    if remove
+        LocalLists.Remove(LocalLists.WATCH_LATER, videoId)
     else
-        m.top.bookmarksService@.AddVideoBookmark(content.videoId, Tr(Locale.Feed.Videos))
+        RememberVideo(LocalLists.WATCH_LATER)
     end if
-    m.buttonRow.saved = not m.buttonRow.saved
+    m.buttonRow.saved = not remove
+    input = { videoId: videoId, remove: remove, profile: m.top.profilesService.currentProfile }
+    JobSystem.QueueJob(m.top.jobQueue, Jobs.WatchLaterJob, input, JobSystem.CreateCallback())
+end function
+
+function RememberVideo(key as string) as void
+    content = m.top.content
+    if content = invalid
+        return
+    end if
+    metadata = ValidAssociativeArray(content.metadata)
+    LocalLists.Add(key, ValidString(content.videoId), content.title, metadata.author, content.authorId, metadata.lengthSeconds)
 end function
 
 function ToggleCaptions() as void
@@ -689,7 +722,7 @@ function SettingsPage(page as string) as object
         entries.push({ label: "Idioma do áudio", kind: "page", value: "audio" })
         entries.push({ label: "Velocidade: " + SpeedLabel(CurrentSpeed()), kind: "page", value: "speed" })
         entries.push({ label: "Repetir: " + repeatText, kind: "repeat" })
-        entries.push({ label: "Estatísticas para nerds", kind: "stats" })
+        entries.push({ label: "Estatísticas para nerds", kind: "page", value: "stats" })
         entries.push({ label: "Fechar", kind: "close" })
         return { title: title, entries: entries }
     end if
@@ -716,6 +749,11 @@ function SettingsPage(page as string) as object
                 entries.push({ label: TrackLabel(track), kind: "audio", value: track.Track })
             end for
         end if
+    else if page = "stats"
+        title = "Estatísticas para nerds"
+        for each text in StatsLines()
+            entries.push({ label: text, kind: "none" })
+        end for
     else if page = "speed"
         title = "Velocidade do vídeo"
         for each speed in [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
@@ -728,54 +766,56 @@ end function
 
 function ShowSettingsPage(page as string) as void
     settings = SettingsPage(page)
+    m.settingsPage = page
     m.settingsEntries = settings.entries
-    labels = []
+    list = CreateObject("roSGNode", "ContentNode")
     for each entry in settings.entries
-        labels.push(entry.label)
+        list.createChild("ContentNode").title = entry.label
     end for
-    m.settingsDialog.title = settings.title
-    m.settingsDialog.buttons = labels
+    m.settingsTitle.text = settings.title
+    m.settingsList.content = list
+    m.settingsList.jumpToItem = 0
 end function
 
 function ShowPlayerSettings() as void
-    dialog = DialogUtils.ShowDialogEx({ title: "Configurações" })
-    if dialog = invalid
+    if m.settingsPanel = invalid
         return
     end if
-    m.settingsDialog = dialog
+    m.autoHide.control = "stop"
     ShowSettingsPage("main")
-    dialog.observeField("buttonSelected", FuncName(OnSettingsSelected))
+    m.settingsPanel.visible = true
+    NodeSetFocus(m.settingsList, true)
 end function
 
 function CloseSettings() as void
-    if m.settingsDialog = invalid
+    if m.settingsPage = ""
         return
     end if
-    m.settingsDialog.unobserveField("buttonSelected")
-    m.settingsDialog.close = true
-    m.settingsDialog = invalid
+    m.settingsPage = ""
+    m.settingsPanel.visible = false
+    NodeSetFocus(m.settingsList, false)
+    NodeSetFocus(m.top, true)
+    ArmAutoHide()
 end function
 
 function OnSettingsSelected() as void
-    if m.settingsDialog = invalid
+    if m.settingsPage = ""
         return
     end if
-    entry = m.settingsEntries[m.settingsDialog.buttonSelected]
+    entry = m.settingsEntries[m.settingsList.itemSelected]
     if entry = invalid
         return
     end if
     if entry.kind = "page"
         ShowSettingsPage(entry.value)
         return
+    else if entry.kind = "none"
+        return
     else if entry.kind = "close"
         CloseSettings()
         return
     else if entry.kind = "repeat"
         m.repeatVideo = not m.repeatVideo
-    else if entry.kind = "stats"
-        CloseSettings()
-        ShowStats()
-        return
     else if entry.kind = "quality"
         CloseSettings()
         ChangeQuality(entry.value)
@@ -809,10 +849,10 @@ function ChangeQuality(quality as string) as void
     m.videoQueue.playVideo = video
 end function
 
-function ShowStats() as void
+function StatsLines() as object
     content = m.top.content
     if content = invalid
-        return
+        return []
     end if
     lines = ["Vídeo: " + ValidString(content.videoId)]
     lines.push("Formato: " + ValidString(m.top.videoFormat))
@@ -823,10 +863,10 @@ function ShowStats() as void
     end if
     info = m.top.streamInfo
     if info <> invalid
-        lines.push("Velocidade da conexão: " + (ValidInt(info.measuredBitrate) \ 1000).ToStr() + " kbps")
+        lines.push("Conexão: " + (ValidInt(info.measuredBitrate) \ 1000).ToStr() + " kbps")
     end if
     lines.push("Posição: " + Int(m.top.position).ToStr() + " de " + Int(m.top.duration).ToStr() + " s")
-    DialogUtils.ShowDialogEx({ title: "Estatísticas para nerds", message: lines.Join(Chr(10)) })
+    return lines
 end function
 
 function OnGridAction() as void
@@ -908,10 +948,8 @@ function SyncPlayerDetails() as void
         input = { authorId: authorId, buttonRow: m.buttonRow }
         JobSystem.QueueJob(m.top.jobQueue, Jobs.ChannelAvatarJob, input, JobSystem.CreateCallback())
     end if
-    if m.top.bookmarksService <> invalid
-        saved = m.top.bookmarksService.content
-        m.buttonRow.saved = saved <> invalid and saved.findNode(content.videoId) <> invalid
-    end if
+    m.buttonRow.saved = LocalLists.Contains(LocalLists.WATCH_LATER, ValidString(content.videoId))
+    RememberVideo(LocalLists.HISTORY)
     if m.recommended <> invalid and not m.recommendedLoaded
         m.recommendedLoaded = true
         metadata = ValidAssociativeArray(content.metadata)
@@ -1600,6 +1638,7 @@ function StartVideoContentJob(videoContentNode as object)
     m.buttonRow.saved = false
     m.buttonRow.channelThumb = ""
     m.buttonRow.avatarFor = ""
+    CloseSettings()
     ExitRecommended()
     if m.gridJob <> invalid
         m.gridJob.cancel = true
@@ -1969,6 +2008,7 @@ function OnClose() as void
         return
     end if
     m.onCloseCalled = true
+    m.settingsPage = ""
     m.top.previousPlayer = invalid
     m.playbackTelemetry.SendSummary()
 

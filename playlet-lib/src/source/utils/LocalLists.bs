@@ -1,0 +1,66 @@
+import "pkg:/source/utils/RegistryUtils.bs"
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+' Small video lists kept on this TV, so history and watch later work without any account answer
+namespace LocalLists
+
+    const HISTORY = "local_history"
+    const WATCH_LATER = "local_watch_later"
+    ' the registry is small, so the lists are short
+    const MAX_ITEMS = 25
+
+    function GetItems(key as string) as object
+        text = RegistryUtils.Read(key)
+        if StringUtils.IsNullOrEmpty(text)
+            return []
+        end if
+        items = StringUtils.ParseJsonSafe(text)
+        if not IsArray(items)
+            return []
+        end if
+        return items
+    end function
+
+    function Contains(key as string, videoId as string) as boolean
+        for each item in LocalLists.GetItems(key)
+            if ValidString(item.videoId) = videoId
+                return true
+            end if
+        end for
+        return false
+    end function
+
+    function Add(key as string, videoId as string, title as dynamic, author as dynamic, authorId as dynamic, lengthSeconds as dynamic) as void
+        if videoId = ""
+            return
+        end if
+        length = ValidInt(lengthSeconds)
+        items = [{
+            "type": "video"
+            "videoId": videoId
+            "title": ValidString(title).Left(80)
+            "author": ValidString(author).Left(40)
+            "authorId": ValidString(authorId)
+            "lengthSeconds": length
+            "viewCount": 1
+        }]
+        for each item in LocalLists.GetItems(key)
+            if items.Count() < LocalLists.MAX_ITEMS and ValidString(item.videoId) <> videoId
+                items.push(item)
+            end if
+        end for
+        RegistryUtils.Write(key, FormatJson(items))
+    end function
+
+    function Remove(key as string, videoId as string) as void
+        items = []
+        for each item in LocalLists.GetItems(key)
+            if ValidString(item.videoId) <> videoId
+                items.push(item)
+            end if
+        end for
+        RegistryUtils.Write(key, FormatJson(items))
+    end function
+
+end namespace

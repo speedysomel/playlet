@@ -8,6 +8,7 @@ import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
 import "pkg:/components/VideoFeed/FeedLoadState.bs"
 import "pkg:/source/utils/DisposableObserve.bs"
 import "pkg:/source/utils/ErrorUtils.bs"
+import "pkg:/source/utils/LocalLists.bs"
 import "pkg:/source/utils/Logging.bs"
 import "pkg:/source/utils/RemoteKeys.bs"
 import "pkg:/source/utils/Types.bs"
@@ -247,6 +248,11 @@ function RemoveFromWatchLater(video as object)
 end function
 
 function QueueWatchLater(video as object, remove as boolean)
+    if remove
+        LocalLists.Remove(LocalLists.WATCH_LATER, video.videoId)
+    else
+        LocalLists.Add(LocalLists.WATCH_LATER, video.videoId, video.title, video._author, video.authorId, video.lengthSeconds)
+    end if
     input = {
         videoId: video.videoId
         remove: remove

@@ -28,10 +28,7 @@ end function
 
 function LoadChannels() as void
     profile = m.profilesService.currentProfile
-    if profile = invalid
-        SetChannels([])
-        return
-    end if
+    m.top.status = ""
     input = {
         screen: m.top
         profile: profile
