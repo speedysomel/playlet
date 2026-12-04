@@ -55,7 +55,7 @@ function OnContentSet() as void
     m.top.viewCountDate = viewCountDate
 
     ' the TV client lists the "4K" badge among the text lines
-    is4k = false
+    is4k = ValidBool(content.is4k)
     for each line in ValidArray(lines)
         if (" " + ValidString(line) + " ").InStr(" 4K ") >= 0
             is4k = true

@@ -1,0 +1,95 @@
+import "pkg:/components/Services/Innertube/BrowseEndpoint.bs"
+import "pkg:/components/Services/Innertube/InnertubeService.bs"
+import "pkg:/components/Services/Innertube/Parser.bs"
+import "pkg:/components/Services/Innertube/ShortsFeed.bs"
+import "pkg:/components/VideoFeed/FeedRows.bs"
+import "pkg:/source/utils/CancellationUtils.bs"
+import "pkg:/source/utils/ObjectUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+' A channel's own tabs. Each one is asked for by name: without that YouTube answers with the
+' channel's front page, which mixes old and popular videos.
+namespace ChannelRows
+
+    function Add(content as object, channelId as string, instance as dynamic, cancellation as object) as integer
+        tabs = [
+            { tab: "videos", title: "Vídeos mais recentes", params: "EgZ2aWRlb3PyBgQKAjoA" }
+            { tab: "shorts", title: "Shorts", params: "EgZzaG9ydHPyBgUKA5oBAA%3D%3D" }
+            { tab: "streams", title: "Ao vivo", params: "EgdzdHJlYW1z8gYECgJ6AA%3D%3D" }
+            { tab: "playlists", title: "Playlists", params: "EglwbGF5bGlzdHPyBgQKAkIA" }
+        ]
+        count = 0
+        for each entry in tabs
+            if CancellationUtils.IsCancelled(cancellation)
+                exit for
+            end if
+            request = Innertube.CreateBrowseRequest(channelId, Innertube.ClientType.Web, { params: entry.params })
+            request.Cancellation(cancellation)
+            request.NoCache()
+            response = request.Await()
+            if not response.IsSuccess()
+                continue for
+            end if
+            data = response.Json()
+            ' a channel without this tab gets its front page back
+            if SelectedTab(data) <> entry.tab
+                continue for
+            end if
+            channel = Innertube.ParseChannelPageResponseData(channelId, data, request)
+            items = ValidArray(channel.items)
+            for each item in items
+                if ValidString(item.author) = ""
+                    item.author = ValidString(channel.author)
+                    item.authorId = channelId
+                end if
+            end for
+            row = FeedRows.Create(content, entry.title)
+            if FeedRows.Append(row, items, instance, {}) = 0
+                content.removeChild(row)
+                continue for
+            end if
+            row.webTab = entry.tab
+            row.webAuthor = ValidString(channel.author)
+            row.moreToken = ValidString(channel.continuation)
+            count += 1
+        end for
+        return count
+    end function
+
+    function SelectedTab(data as object) as string
+        for each tab in ValidArray(ObjectUtils.Dig(data, ["contents", "twoColumnBrowseResultsRenderer", "tabs"]))
+            if ValidBool(ObjectUtils.Dig(tab, ["tabRenderer", "selected"]))
+                url = ValidString(ObjectUtils.Dig(tab, ["tabRenderer", "endpoint", "commandMetadata", "webCommandMetadata", "url"]))
+                parts = url.Split("?")[0].Split("/")
+                return parts[parts.Count() - 1]
+            end if
+        end for
+        return ""
+    end function
+
+    ' The next page of a channel tab row
+    function LoadMore(row as object, instance as dynamic, seen as object) as integer
+        if row.moreToken = ""
+            return 0
+        end if
+        request = Innertube.CreateBrowseRequest("", Innertube.ClientType.Web, { continuation: row.moreToken })
+        request.NoCache()
+        if row.webTab = "shorts"
+            result = ShortsFeed.Read(request)
+        else
+            response = request.Await()
+            if not response.IsSuccess()
+                return 0
+            end if
+            result = InnertubeService.HarvestData(response.Json(), request, false)
+        end if
+        for each item in result.items
+            if ValidString(item.author) = ""
+                item.author = row.webAuthor
+            end if
+        end for
+        row.moreToken = ValidString(result.continuation)
+        return FeedRows.Append(row, result.items, instance, seen)
+    end function
+
+end namespace

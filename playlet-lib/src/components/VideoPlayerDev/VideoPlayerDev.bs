@@ -731,7 +731,7 @@ end function
 
 ' Playable and best offered heights of the current video
 function VideoHeights() as object
-    heights = { offered: {}, playable: {} }
+    heights = { offered: {}, playable: {}, hdr: {} }
     content = m.top.content
     if content = invalid
         return heights
@@ -754,6 +754,13 @@ function VideoHeights() as object
         end if
         key = height.ToStr()
         heights.offered[key] = true
+        transfer = ""
+        if IsAssociativeArray(stream.colorInfo)
+            transfer = ValidString(stream.colorInfo.transferCharacteristics)
+        end if
+        if label.InStr("HDR") >= 0 or transfer.InStr("2084") >= 0 or transfer.InStr("B67") >= 0
+            heights.hdr[key] = true
+        end if
         if mimeType.startsWith("video/mp4") and (mimeType.InStr("avc1") >= 0 or (av1 and mimeType.InStr("av01") >= 0))
             heights.playable[key] = true
         end if
@@ -834,16 +841,21 @@ function SettingsPage(page as string) as object
             if height = "2160"
                 name += "  4K"
             end if
+            if heights.hdr.DoesExist(height)
+                name += "  HDR"
+            end if
             if heights.playable.DoesExist(height) or heights.offered.Count() = 0
                 entries.push({ label: name, kind: "quality", value: height + "p" })
             else if heights.offered.DoesExist(height)
                 entries.push({ label: name + " (TV não reproduz)", kind: "none" })
             end if
         end for
-        if not heights.offered.DoesExist("2160") and m.top.content <> invalid
+        if not heights.playable.DoesExist("2160") and m.top.content <> invalid
             reason = ValidString(ValidAssociativeArray(m.top.content.metadata).highResStatus)
             if reason <> ""
-                entries.push({ label: reason, kind: "none" })
+                for each line in reason.Split("|")
+                    entries.push({ label: line, kind: "none" })
+                end for
             end if
         end if
     else if page = "captions"

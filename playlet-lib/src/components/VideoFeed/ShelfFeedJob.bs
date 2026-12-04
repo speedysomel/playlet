@@ -1,6 +1,7 @@
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
 import "pkg:/components/Services/Innertube/ShortsFeed.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
+import "pkg:/components/VideoFeed/ChannelRows.bs"
 import "pkg:/components/VideoFeed/FeedAccount.bs"
 import "pkg:/components/VideoFeed/FeedLoadState.bs"
 import "pkg:/components/VideoFeed/FeedRows.bs"
@@ -29,7 +30,12 @@ function ExecuteJob() as void
             options.cancellation = JobGetCancellation()
         end if
 
-        if input.browseId = "shorts"
+        isChannel = input.browseId.StartsWith("channel:")
+        if isChannel
+            if ChannelRows.Add(contentNode, input.browseId.Mid(8), instance, JobGetCancellation()) = 0
+                FeedRows.Create(contentNode, "Não consegui carregar os vídeos deste canal").createChild("ActionContentNode").title = "Tentar de novo"
+            end if
+        else if input.browseId = "shorts"
             AddShortsRows(contentNode, input.profile, instance)
         else if input.browseId = "library"
             AddLibraryRows(contentNode, options, instance)
@@ -47,7 +53,7 @@ function ExecuteJob() as void
         return
     end if
 
-    if input.browseId <> "library" and input.browseId <> "shorts"
+    if input.browseId <> "library" and input.browseId <> "shorts" and not input.browseId.StartsWith("channel:")
         for each feed in input.feeds
             if input.browseId = "FEwhat_to_watch"
                 ' the account shelves replace the generic rows

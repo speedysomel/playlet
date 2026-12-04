@@ -1,6 +1,7 @@
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
 import "pkg:/components/Services/Innertube/ShortsFeed.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
+import "pkg:/components/VideoFeed/ChannelRows.bs"
 import "pkg:/components/VideoFeed/FeedAccount.bs"
 import "pkg:/components/VideoFeed/FeedRows.bs"
 import "pkg:/source/utils/Logging.bs"
@@ -49,6 +50,9 @@ function LoadMore(row as object, input as object) as integer
         end if
     end for
 
+    if row.webTab <> ""
+        return ChannelRows.LoadMore(row, instance, seen)
+    end if
     if row.shortsQuery <> ""
         return LoadMoreShorts(row, instance, seen)
     end if

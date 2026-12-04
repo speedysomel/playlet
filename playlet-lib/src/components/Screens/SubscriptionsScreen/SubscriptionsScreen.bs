@@ -67,6 +67,9 @@ function OnAvatarChange() as void
         item = content.getChild(i)
         if item.authorId = avatar.authorId
             item.HDPosterUrl = avatar.thumb
+            if ValidString(avatar.title) <> ""
+                item.title = avatar.title
+            end if
             return
         end if
     end for
@@ -96,13 +99,8 @@ function ShowFocusedChannel() as void
         m.rowList.feeds = [FeedFor("Novidades", "auth_feed", invalid)]
         return
     end if
-    m.rowList.shelfBrowseId = ""
-    m.rowList.feeds = [
-        FeedFor(item.title + " - Vídeos", "channel_videos", item.authorId)
-        FeedFor("Shorts", "channel_shorts", item.authorId)
-        FeedFor("Ao vivo", "channel_streams", item.authorId)
-        FeedFor("Playlists", "channel_playlists", item.authorId)
-    ]
+    m.rowList.shelfBrowseId = "channel:" + item.authorId
+    m.rowList.feeds = [FeedFor(item.title, "channel_videos", item.authorId)]
 end function
 
 function FeedFor(title as string, endpoint as string, ucid as dynamic) as object

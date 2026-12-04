@@ -629,9 +629,27 @@ namespace InnertubeService
         return NormalizeImageUrl(ObjectUtils.Dig(response.Json(), ["metadata", "channelMetadataRenderer", "avatar", "thumbnails", 0, "url"]))
     end function
 
+    ' Avatar and official name of a channel
+    function GetChannelInfo(channelId as string, cancellation = invalid as object) as object
+        request = Innertube.CreateBrowseRequest(channelId, Innertube.ClientType.Web)
+        request.Cancellation(cancellation)
+        response = request.Await()
+        if not response.IsSuccess()
+            return { thumb: "", title: "" }
+        end if
+        metadata = ObjectUtils.Dig(response.Json(), ["metadata", "channelMetadataRenderer"])
+        return {
+            thumb: NormalizeImageUrl(ObjectUtils.Dig(metadata, ["avatar", "thumbnails", 0, "url"]))
+            title: ValidString(ObjectUtils.Dig(metadata, ["title"]))
+        }
+    end function
+
     ' TV video tiles carry the channel name only as their first text line
     function GetItemAuthor(item as object) as string
         author = ValidString(item.author)
+        if author = ""
+            author = ValidString(item.authorName).Trim()
+        end if
         if author = "" and IsArray(item.lines) and item.lines.Count() > 0
             author = ValidString(item.lines[0]).Trim()
         end if

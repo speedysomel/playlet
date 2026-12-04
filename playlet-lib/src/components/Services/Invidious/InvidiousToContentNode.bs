@@ -53,6 +53,7 @@ namespace InvidiousContent
         SetIfExists(node, "index", item, "index")
         SetIfExists(node, "lines", item, "lines")
         SetIfExists(node, "videoInfo", item, "videoInfo")
+        SetIfExists(node, "is4k", item, "is4k")
         SetIfExists(node, "percentDurationWatched", item, "percentDurationWatched")
 
         return node

@@ -93,9 +93,9 @@ function ExecuteJob() as void
         end if
         if StringUtils.IsNullOrEmpty(channel.thumb)
             fetched += 1
-            thumb = InnertubeService.GetChannelAvatar(channel.authorId, JobGetCancellation())
-            if thumb <> ""
-                input.screen.avatar = { authorId: channel.authorId, thumb: thumb }
+            info = InnertubeService.GetChannelInfo(channel.authorId, JobGetCancellation())
+            if info.thumb <> ""
+                input.screen.avatar = { authorId: channel.authorId, thumb: info.thumb, title: info.title }
             end if
         end if
     end for

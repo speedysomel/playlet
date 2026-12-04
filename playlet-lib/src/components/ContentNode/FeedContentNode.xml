@@ -10,5 +10,8 @@
         <field id="moreMisses" type="integer" />
         <!-- set on rows that only take Shorts: the search that feeds them -->
         <field id="shortsQuery" type="string" />
+        <!-- set on the rows of a channel tab -->
+        <field id="webTab" type="string" />
+        <field id="webAuthor" type="string" />
     </interface>
 </component>

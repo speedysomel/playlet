@@ -35,9 +35,41 @@ namespace Innertube
                 continue for
             end if
 
+            name = LCase(key)
+            if name = "tilerenderer" or name = "videorenderer" or name = "compactvideorenderer" or name = "gridvideorenderer" or name = "playlistvideorenderer" or name = "lockupviewmodel"
+                context["cardHas4k"] = HasBadge4k(nodeData[key], 0)
+            end if
+
             subdata = directive(nodeData[key], context)
             ParseNode(subdata, context)
         end for
+    end function
+
+    ' True if a card carries YouTube's "4K" badge, whatever shape the badge takes
+    function HasBadge4k(node as object, depth as integer) as boolean
+        if depth > 14
+            return false
+        end if
+        if IsArray(node)
+            for each child in node
+                if HasBadge4k(child, depth + 1)
+                    return true
+                end if
+            end for
+        else if IsAssociativeArray(node)
+            for each key in node
+                value = node[key]
+                if IsString(value)
+                    name = LCase(key)
+                    if value = "4K" and (name = "label" or name = "text" or name = "badgetext" or name = "simpletext" or name = "content")
+                        return true
+                    end if
+                else if HasBadge4k(value, depth + 1)
+                    return true
+                end if
+            end for
+        end if
+        return false
     end function
 
     function GetParsingDirectives() as object
@@ -1553,6 +1585,9 @@ namespace Innertube
             lengthText = ParseText(ObjectUtils.Dig(nodeData, ["header", "trackTileHeaderRenderer", "duration"]))
         end if
 
+        ' the first text of the first line is the channel name, views and age may follow it
+        authorName = ValidString(ParseText(ObjectUtils.Dig(nodeData, ["metadata", "tileMetadataRenderer", "lines", 0, "lineRenderer", "items", 0, "lineItemRenderer", "text"])))
+
         renderedLines = []
         lines = ObjectUtils.Dig(nodeData, ["metadata", "tileMetadataRenderer", "lines"])
         if IsArray(lines)
@@ -1579,6 +1614,7 @@ namespace Innertube
             "isUpcoming": isUpcoming
             "lines": renderedLines
             "percentDurationWatched": percentDurationWatched
+            "authorName": authorName
         }
 
         authorId = ParseTileRendererAuthorId(nodeData)
@@ -2201,6 +2237,10 @@ namespace Innertube
                 "items": []
             }
         end if
+        if ValidBool(context.cardHas4k) and IsAssociativeArray(item)
+            item["is4k"] = true
+        end if
+        context["cardHas4k"] = false
         context.currentFeed.items.Push(item)
     end function
 

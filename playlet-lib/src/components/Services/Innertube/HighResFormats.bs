@@ -40,18 +40,18 @@ namespace HighResFormats
         end for
         ' a video listed only up to 720p was not uploaded in 4K
         if tallest < 1080
-            return { formats: [], status: "" }
+            return { formats: [], status: "4K: YouTube listou só até " + tallest.ToStr() + "p" }
         end if
 
-        reasons = []
-        for each client in ["tv", "vision"]
+        reasons = ["4K - principal: " + tallest.ToStr() + "p"]
+        for each client in ["tv", "tv7", "vision"]
             result = AskClient(client, videoId, options)
             if result.formats.Count() > 0
                 return { formats: result.formats, status: "" }
             end if
-            reasons.push(result.status)
+            reasons.push(client + ": " + result.status)
         end for
-        return { formats: [], status: "4K: " + reasons.Join(" / ") }
+        return { formats: [], status: reasons.Join("|") }
     end function
 
     function AskClient(client as string, videoId as string, options as object) as object
@@ -63,13 +63,15 @@ namespace HighResFormats
             "racyCheckOk": true
             "contentCheckOk": true
         }
-        if client = "tv"
+        isTv = client <> "vision"
+        tvType = (client = "tv7") ? Innertube.ClientType.Tv : Innertube.ClientType.TvDowngraded
+        if isTv
             stsResult = Innertube.GetSignatureTimestamp(cancellation)
             if stsResult.error <> invalid
                 return { formats: [], status: "sem assinatura" }
             end if
             sts = stsResult.sts
-            context = Innertube.CreateContext(Innertube.ClientType.TvDowngraded, deviceInfo, {
+            context = Innertube.CreateContext(tvType, deviceInfo, {
                 accessToken: options.accessToken
                 onBehalfOfUser: options.onBehalfOfUser
                 visitorData: options.visitorData
@@ -88,7 +90,7 @@ namespace HighResFormats
                     "signatureTimestamp": sts
                 }
             }
-            headers = Innertube.CreateHeaders(Innertube.ClientType.TvDowngraded)
+            headers = Innertube.CreateHeaders(tvType)
             headers["user-agent"] = COBALT_USER_AGENT
         else
             context = {
@@ -116,7 +118,7 @@ namespace HighResFormats
 
         request = HttpClient.Post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false&alt=json").JsonBody(payload)
         request.Headers(headers)
-        if client = "tv" and ValidString(options.accessToken) <> ""
+        if isTv and ValidString(options.accessToken) <> ""
             request.Header("Authorization", "Bearer " + options.accessToken)
         end if
         request.Cancellation(cancellation)
@@ -150,11 +152,11 @@ namespace HighResFormats
             if tallest <= 1080
                 return { formats: [], status: "YouTube listou até " + tallest.ToStr() + "p" }
             end if
-            return { formats: [], status: "sem AV1 acima de 1080p" }
+            return { formats: [], status: "listou " + tallest.ToStr() + "p, sem AV1 com endereço" }
         end if
 
-        if client = "tv"
-            failure = Innertube.DecipherUrls([], wanted, sts, cancellation, Innertube.ClientType.TvDowngraded, options.livingRoomPoTokenId)
+        if isTv
+            failure = Innertube.DecipherUrls([], wanted, sts, cancellation, tvType, options.livingRoomPoTokenId)
             if failure <> invalid
                 return { formats: [], status: "endereço não decifrado" }
             end if
