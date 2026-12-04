@@ -18,6 +18,6 @@ end function
 ' the lists change while other screens are open
 function OnLibraryVisible() as void
     if m.top.visible and m.rowList <> invalid and m.rowList.content <> invalid
-        m.rowList@.Refresh(invalid)
+        m.rowList@.Refresh()
     end if
 end function
