@@ -8,5 +8,7 @@
         <field id="moreToken" type="string" />
         <field id="loadingMore" type="boolean" />
         <field id="moreMisses" type="integer" />
+        <!-- set on rows that only take Shorts: the search that feeds them -->
+        <field id="shortsQuery" type="string" />
     </interface>
 </component>

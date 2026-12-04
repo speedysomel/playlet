@@ -1,0 +1,101 @@
+import "pkg:/components/Services/Innertube/Context.bs"
+import "pkg:/components/Services/Innertube/Parser.bs"
+import "pkg:/components/Services/Innertube/BrowseEndpoint.bs"
+import "pkg:/source/services/HttpClient.bs"
+import "pkg:/source/utils/OptionUtils.bs"
+import "pkg:/source/utils/ObjectUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+' Only real Shorts: cards that open YouTube's vertical (reel) player
+namespace ShortsFeed
+
+    function Search(query as string, token as string, cancellation = invalid as object) as object
+        payload = {
+            "context": Innertube.CreateContext(Innertube.ClientType.Web, CreateObject("roDeviceInfo"), {})
+        }
+        if token = ""
+            payload["query"] = query
+        else
+            payload["continuation"] = token
+        end if
+        request = HttpClient.Post("https://www.youtube.com/youtubei/v1/search?prettyPrint=false&alt=json").JsonBody(payload)
+        request.Headers(Innertube.CreateHeaders(Innertube.ClientType.Web))
+        request.Cancellation(cancellation)
+        return Read(request)
+    end function
+
+    ' The Shorts the account's own pages offer (home, subscriptions)
+    function Browse(browseId as string, options as object) as object
+        request = Innertube.CreateBrowseRequest(browseId, Innertube.ClientType.Tv, options)
+        request.Header("Authorization", "Bearer " + options.accessToken)
+        request.Cancellation(OptionUtils.Get(options, "cancellation"))
+        request.NoCache()
+        return Read(request)
+    end function
+
+    function Read(request as object) as object
+        response = request.Await()
+        if not response.IsSuccess()
+            return { items: [], continuation: "", error: response.ErrorMessage() }
+        end if
+        found = { nodes: [], continuation: "" }
+        Collect(response.Json(), found, 0)
+        items = []
+        if found.nodes.Count() > 0
+            feeds = Innertube.ParseResponseDataForFeeds(found.nodes, { noContainers: true, request: request, disableShorts: false })
+            for each feed in feeds
+                items.append(ValidArray(feed.items))
+            end for
+        end if
+        return { items: items, continuation: found.continuation }
+    end function
+
+    function Collect(node as object, found as object, depth as integer) as void
+        if depth > 40
+            return
+        end if
+        if IsArray(node)
+            for each child in node
+                Collect(child, found, depth + 1)
+            end for
+            return
+        end if
+        if not IsAssociativeArray(node)
+            return
+        end if
+        for each key in node
+            value = node[key]
+            name = LCase(key)
+            isCard = false
+            isShort = false
+            if name = "shortslockupviewmodel"
+                isCard = true
+                isShort = true
+            else if name = "tilerenderer"
+                isCard = true
+                isShort = ValidString(ObjectUtils.Dig(value, ["contentType"])) = "TILE_CONTENT_TYPE_SHORTS" or ObjectUtils.Dig(value, ["onSelectCommand", "reelWatchEndpoint"]) <> invalid
+            else if name = "videorenderer" or name = "gridvideorenderer" or name = "compactvideorenderer"
+                isCard = true
+                isShort = ObjectUtils.Dig(value, ["navigationEndpoint", "reelWatchEndpoint"]) <> invalid
+            else if name = "lockupviewmodel"
+                isCard = true
+                isShort = ValidString(ObjectUtils.Dig(value, ["contentType"])) = "LOCKUP_CONTENT_TYPE_SHORT"
+            end if
+            if isCard
+                if isShort
+                    card = {}
+                    card[key] = value
+                    found.nodes.push(card)
+                end if
+            else
+                if name = "nextcontinuationdata"
+                    found.continuation = ValidString(ObjectUtils.Dig(value, ["continuation"]))
+                else if name = "continuationcommand"
+                    found.continuation = ValidString(ObjectUtils.Dig(value, ["token"]))
+                end if
+                Collect(value, found, depth + 1)
+            end if
+        end for
+    end function
+
+end namespace

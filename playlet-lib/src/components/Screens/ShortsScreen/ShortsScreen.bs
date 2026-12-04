@@ -1,5 +1,5 @@
 function Init()
     m.top.useHomeLayout = false
-    m.top.shelfBrowseId = "none"
+    m.top.shelfBrowseId = "shorts"
     m.top.feedFile = "libpkg:/config/shorts_layout.yaml"
 end function

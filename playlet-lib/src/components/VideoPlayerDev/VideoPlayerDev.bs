@@ -738,7 +738,10 @@ function VideoHeights() as object
     end if
     metadata = ValidAssociativeArray(content.metadata)
     av1 = CodecCapabilities.CanDecodeAv1()
-    for each stream in ValidArray(metadata.adaptiveFormats)
+    streams = []
+    streams.Append(ValidArray(metadata.adaptiveFormats))
+    streams.Append(ValidArray(metadata.extraFormats))
+    for each stream in streams
         mimeType = ValidString(stream.type)
         height = ValidInt(stream.height)
         if height <= 0 or not mimeType.startsWith("video")
@@ -837,6 +840,12 @@ function SettingsPage(page as string) as object
                 entries.push({ label: name + " (TV não reproduz)", kind: "none" })
             end if
         end for
+        if not heights.offered.DoesExist("2160") and m.top.content <> invalid
+            reason = ValidString(ValidAssociativeArray(m.top.content.metadata).highResStatus)
+            if reason <> ""
+                entries.push({ label: reason, kind: "none" })
+            end if
+        end if
     else if page = "captions"
         title = "Legendas"
         entries.push({ label: "Desativadas", kind: "captionsOff" })

@@ -1,7 +1,9 @@
 import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
 import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
 import "pkg:/components/Dialog/DialogUtils.bs"
+import "pkg:/components/Services/Innertube/HighResFormats.bs"
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
+import "pkg:/source/utils/CodecCapabilities.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
 import "pkg:/source/utils/CancellationUtils.bs"
 import "pkg:/source/utils/Locale.bs"
@@ -96,6 +98,13 @@ function ExecuteJob() as void
                 potAttached: ValidBool(metadata.potAttached)
                 potSource: ValidString(metadata.potSource)
                 loggedIn: not StringUtils.IsNullOrEmpty(accessToken)
+            })
+            AddHighResFormats(metadata, contentNode.videoId, preferencesNode["playback.preferred_quality"], {
+                "cancellation": cancellation
+                "accessToken": accessToken
+                "onBehalfOfUser": onBehalfOfUser
+                "visitorData": sessionData.visitorData
+                "livingRoomPoTokenId": sessionData.livingRoomPoTokenId
             })
         end if
     else
@@ -194,6 +203,31 @@ function ExecuteJob() as void
     if metadata.liveNow = true
         contentNode.Live = true
     end if
+end function
+
+' 1440p/2160p streams the main request left out. They only join the video when one of those
+' qualities is selected, so the other qualities play exactly as before.
+function AddHighResFormats(metadata as object, videoId as string, preferredQuality as dynamic, options as object) as void
+    try
+        if metadata.error <> invalid or ValidBool(metadata.liveNow) or ValidBool(metadata.isPostLiveDvr) or ValidString(metadata.drmParams) <> ""
+            return
+        end if
+        if not CodecCapabilities.CanDecodeAv1()
+            return
+        end if
+        result = HighResFormats.Find(videoId, metadata, options)
+        metadata.highResStatus = result.status
+        metadata.extraFormats = result.formats
+        quality = ValidString(preferredQuality)
+        if result.formats.Count() > 0 and (quality.InStr("2160p") >= 0 or quality.InStr("1440p") >= 0)
+            formats = []
+            formats.Append(metadata.adaptiveFormats)
+            formats.Append(result.formats)
+            metadata.adaptiveFormats = formats
+        end if
+    catch error
+        LogError("Failed to look for 4K streams:", error)
+    end try
 end function
 
 function GetSessionData(innertubeNode as object, cancellation as object) as object

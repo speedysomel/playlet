@@ -1,0 +1,202 @@
+import "pkg:/components/Services/Innertube/Constants.bs"
+import "pkg:/components/Services/Innertube/Context.bs"
+import "pkg:/components/Services/Innertube/InnertubeService.bs"
+import "pkg:/components/Services/Innertube/PlayerEndpoint.bs"
+import "pkg:/source/services/HttpClient.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/ObjectUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+' The main player request does not always list the AV1 streams above 1080p. Other YouTube clients are
+' asked for them, and a stream is only used after its last bytes were actually downloaded.
+namespace HighResFormats
+
+    const COBALT_USER_AGENT = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko)"
+    const VISION_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+
+    function Height(format as object) as integer
+        label = ValidString(format["qualityLabel"])
+        if label.InStr("p") > 0
+            return label.Left(label.InStr("p")).ToInt()
+        end if
+        return ValidInt(format["height"])
+    end function
+
+    ' { formats: parsed formats above 1080p, status: why there are none }
+    function Find(videoId as string, metadata as object, options as object) as object
+        tallest = 0
+        for each format in ValidArray(metadata.adaptiveFormats)
+            mimeType = ValidString(format.type)
+            if mimeType.StartsWith("video")
+                height = Height(format)
+                if mimeType.StartsWith("video/mp4") and mimeType.InStr("av01") >= 0 and height >= 2160
+                    return { formats: [], status: "" }
+                end if
+                if height > tallest
+                    tallest = height
+                end if
+            end if
+        end for
+        ' a video listed only up to 720p was not uploaded in 4K
+        if tallest < 1080
+            return { formats: [], status: "" }
+        end if
+
+        reasons = []
+        for each client in ["tv", "vision"]
+            result = AskClient(client, videoId, options)
+            if result.formats.Count() > 0
+                return { formats: result.formats, status: "" }
+            end if
+            reasons.push(result.status)
+            if result.final = true
+                exit for
+            end if
+        end for
+        return { formats: [], status: "4K: " + reasons.Join(" / ") }
+    end function
+
+    function AskClient(client as string, videoId as string, options as object) as object
+        cancellation = options.cancellation
+        deviceInfo = CreateObject("roDeviceInfo")
+        sts = invalid
+        payload = {
+            "videoId": videoId
+            "racyCheckOk": true
+            "contentCheckOk": true
+        }
+        if client = "tv"
+            stsResult = Innertube.GetSignatureTimestamp(cancellation)
+            if stsResult.error <> invalid
+                return { formats: [], status: "sem assinatura" }
+            end if
+            sts = stsResult.sts
+            context = Innertube.CreateContext(Innertube.ClientType.TvDowngraded, deviceInfo, {
+                accessToken: options.accessToken
+                onBehalfOfUser: options.onBehalfOfUser
+                visitorData: options.visitorData
+            })
+            context["client"]["userAgent"] = COBALT_USER_AGENT
+            context["client"]["deviceMake"] = ""
+            context["client"]["deviceModel"] = ""
+            context["client"].Delete("browserName")
+            context["client"].Delete("browserVersion")
+            context["client"].Delete("osName")
+            context["client"].Delete("osVersion")
+            payload["context"] = context
+            payload["playbackContext"] = {
+                "contentPlaybackContext": {
+                    "html5Preference": "HTML5_PREF_WANTS"
+                    "signatureTimestamp": sts
+                }
+            }
+            headers = Innertube.CreateHeaders(Innertube.ClientType.TvDowngraded)
+            headers["user-agent"] = COBALT_USER_AGENT
+        else
+            context = {
+                "client": {
+                    "clientName": "VISIONOS"
+                    "clientVersion": "1.02"
+                    "deviceMake": "Apple"
+                    "deviceModel": "RealityDevice14,1"
+                    "osName": "visionOS"
+                    "userAgent": VISION_USER_AGENT
+                    "hl": "pt"
+                    "gl": "BR"
+                }
+            }
+            if ValidString(options.visitorData) <> ""
+                context["client"]["visitorData"] = options.visitorData
+            end if
+            payload["context"] = context
+            headers = {
+                "user-agent": VISION_USER_AGENT
+                "x-youtube-client-name": "101"
+                "x-youtube-client-version": "1.02"
+            }
+        end if
+
+        request = HttpClient.Post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false&alt=json").JsonBody(payload)
+        request.Headers(headers)
+        if client = "tv" and ValidString(options.accessToken) <> ""
+            request.Header("Authorization", "Bearer " + options.accessToken)
+        end if
+        request.Cancellation(cancellation)
+        response = request.Await()
+        if not response.IsSuccess()
+            return { formats: [], status: "recusado" }
+        end if
+
+        all = ValidArray(ObjectUtils.Dig(response.Json(), ["streamingData", "adaptiveFormats"]))
+        if all.Count() = 0
+            return { formats: [], status: "sem formatos" }
+        end if
+
+        wanted = []
+        tallest = 0
+        for each format in all
+            mimeType = ValidString(format["mimeType"])
+            if not mimeType.StartsWith("video")
+                continue for
+            end if
+            height = Height(format)
+            if height > tallest
+                tallest = height
+            end if
+            hasAddress = ValidString(format["url"]) <> "" or ValidString(format["signatureCipher"]) <> "" or ValidString(format["cipher"]) <> ""
+            if height > 1080 and hasAddress and mimeType.StartsWith("video/mp4") and mimeType.InStr("av01") >= 0 and format["indexRange"] <> invalid and format["initRange"] <> invalid
+                wanted.push(format)
+            end if
+        end for
+        if wanted.Count() = 0
+            if tallest <= 1080
+                return { formats: [], status: "YouTube listou até " + tallest.ToStr() + "p" }
+            end if
+            return { formats: [], status: "sem AV1 acima de 1080p" }
+        end if
+
+        if client = "tv"
+            failure = Innertube.DecipherUrls([], wanted, sts, cancellation, Innertube.ClientType.TvDowngraded, options.livingRoomPoTokenId)
+            if failure <> invalid
+                return { formats: [], status: "endereço não decifrado" }
+            end if
+        end if
+
+        best = wanted[0]
+        for each format in wanted
+            if Height(format) > Height(best)
+                best = format
+            end if
+        end for
+        if not CanDownload(best, cancellation)
+            return { formats: [], status: "download bloqueado pelo YouTube" }
+        end if
+
+        formats = []
+        for each format in wanted
+            formats.push(Innertube.TransformFormat(format))
+        end for
+        return { formats: formats, status: "", final: true }
+    end function
+
+    function CanDownload(format as object, cancellation as object) as boolean
+        url = ValidString(format["url"])
+        if url = ""
+            return false
+        end if
+        first = 2000000
+        length = ParseJson(ValidString(format["contentLength"]))
+        if length <> invalid and length > 4096
+            first = length - 2048
+        end if
+        request = HttpClient.Get(url)
+        request.Header("User-Agent", VIDEO_PLAYER_USER_AGENT)
+        request.Header("Range", "bytes=" + first.ToStr() + "-" + (first + 1023).ToStr())
+        request.Cancellation(cancellation)
+        request.NoCache()
+        response = request.Await()
+        LogInfo("High resolution stream check:", response.StatusCode())
+        return response.IsSuccess()
+    end function
+
+end namespace

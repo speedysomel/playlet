@@ -1,4 +1,5 @@
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
+import "pkg:/components/Services/Innertube/ShortsFeed.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
 import "pkg:/components/VideoFeed/FeedAccount.bs"
 import "pkg:/components/VideoFeed/FeedLoadState.bs"
@@ -28,7 +29,9 @@ function ExecuteJob() as void
             options.cancellation = JobGetCancellation()
         end if
 
-        if input.browseId = "library"
+        if input.browseId = "shorts"
+            AddShortsRows(contentNode, input.profile, instance)
+        else if input.browseId = "library"
             AddLibraryRows(contentNode, options, instance)
         else if input.browseId = "subscriptions"
             rows = AddNewestRow(contentNode, options, instance)
@@ -44,7 +47,7 @@ function ExecuteJob() as void
         return
     end if
 
-    if input.browseId <> "library"
+    if input.browseId <> "library" and input.browseId <> "shorts"
         for each feed in input.feeds
             if input.browseId = "FEwhat_to_watch"
                 ' the account shelves replace the generic rows
@@ -67,6 +70,63 @@ function ExecuteJob() as void
 
     input.node.content = contentNode
     JobSuccess()
+end function
+
+function AddShortsRows(contentNode as object, profile as object, instance as dynamic) as void
+    seen = {}
+    options = FeedAccount.Options(profile)
+    if options <> invalid
+        options.cancellation = JobGetCancellation()
+        row = FeedRows.Create(contentNode, "Shorts para você")
+        for each browseId in ["FEwhat_to_watch", "FEsubscriptions"]
+            pageOptions = {}
+            pageOptions.Append(options)
+            for page = 1 to 3
+                result = ShortsFeed.Browse(browseId, pageOptions)
+                FeedRows.Append(row, result.items, instance, seen)
+                if ValidString(result.continuation) = "" or row.getChildCount() >= 20
+                    exit for
+                end if
+                pageOptions.continuation = result.continuation
+            end for
+        end for
+        if row.getChildCount() = 0
+            contentNode.removeChild(row)
+        else
+            row.shortsQuery = "#shorts"
+            row.endless = true
+        end if
+    end if
+
+    topics = [
+        ["Em alta", "#shorts"]
+        ["Engraçados", "#shorts engraçado"]
+        ["Jogos", "#shorts gameplay"]
+        ["Música", "#shorts música"]
+        ["Futebol", "#shorts futebol"]
+        ["Curiosidades", "#shorts curiosidades"]
+    ]
+    for each topic in topics
+        if JobIsCancelled()
+            return
+        end if
+        row = FeedRows.Create(contentNode, topic[0])
+        row.shortsQuery = topic[1]
+        row.endless = true
+        token = ""
+        for page = 1 to 3
+            result = ShortsFeed.Search(topic[1], token, JobGetCancellation())
+            FeedRows.Append(row, result.items, instance, seen)
+            token = ValidString(result.continuation)
+            if token = "" or row.getChildCount() >= 10
+                exit for
+            end if
+        end for
+        row.moreToken = token
+        if row.getChildCount() = 0
+            contentNode.removeChild(row)
+        end if
+    end for
 end function
 
 function AddHeader(contentNode as object, buttons as dynamic) as void

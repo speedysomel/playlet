@@ -1,4 +1,5 @@
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
+import "pkg:/components/Services/Innertube/ShortsFeed.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
 import "pkg:/components/VideoFeed/FeedAccount.bs"
 import "pkg:/components/VideoFeed/FeedRows.bs"
@@ -48,6 +49,10 @@ function LoadMore(row as object, input as object) as integer
         end if
     end for
 
+    if row.shortsQuery <> ""
+        return LoadMoreShorts(row, instance, seen)
+    end if
+
     added = 0
     if row.moreToken <> ""
         options = FeedAccount.Options(input.profile)
@@ -69,5 +74,18 @@ function LoadMore(row as object, input as object) as integer
             added = FeedRows.Append(row, InnertubeService.GetRelated(seed), instance, seen)
         end for
     end if
+    return added
+end function
+
+function LoadMoreShorts(row as object, instance as dynamic, seen as object) as integer
+    added = 0
+    for attempt = 1 to 3
+        result = ShortsFeed.Search(row.shortsQuery, row.moreToken)
+        row.moreToken = ValidString(result.continuation)
+        added = FeedRows.Append(row, result.items, instance, seen)
+        if added > 0
+            exit for
+        end if
+    end for
     return added
 end function
