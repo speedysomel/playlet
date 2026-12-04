@@ -50,9 +50,6 @@ namespace HighResFormats
                 return { formats: result.formats, status: "" }
             end if
             reasons.push(result.status)
-            if result.final = true
-                exit for
-            end if
         end for
         return { formats: [], status: "4K: " + reasons.Join(" / ") }
     end function
@@ -177,7 +174,7 @@ namespace HighResFormats
         for each format in wanted
             formats.push(Innertube.TransformFormat(format))
         end for
-        return { formats: formats, status: "", final: true }
+        return { formats: formats, status: "" }
     end function
 
     function CanDownload(format as object, cancellation as object) as boolean
