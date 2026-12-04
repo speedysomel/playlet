@@ -3,13 +3,13 @@ function Init()
     m.top.shelfBrowseId = ""
     m.top.feedFile = "libpkg:/config/library_layout.yaml"
     m.top.headerActions = [
-        { title: "Histórico", action: "row:watch_history", color: "0x5B4FC7FF" }
-        { title: "Assistir mais tarde", action: "playlist:WL", color: "0x0F7C99FF" }
-        { title: "Playlists", action: "row:playlists", color: "0x127A6AFF" }
-        { title: "Vídeos com Gostei", action: "playlist:LL", color: "0x9C7A10FF" }
-        { title: "Música", action: "screen:MusicScreen", color: "0xA83B32FF" }
-        { title: "Podcasts", action: "screen:PodcastsScreen", color: "0x8E2F8FFF" }
-        { title: "Filmes e TV", action: "screen:MoviesScreen", color: "0xA9601AFF" }
-        { title: "Favoritos", action: "screen:BookmarksScreen", color: "0x3A5A80FF" }
+        { title: "Histórico", action: "row:watch_history", color: "#5B4FC7FF" }
+        { title: "Assistir mais tarde", action: "playlist:WL", color: "#0F7C99FF" }
+        { title: "Playlists", action: "row:playlists", color: "#127A6AFF" }
+        { title: "Vídeos com Gostei", action: "playlist:LL", color: "#9C7A10FF" }
+        { title: "Música", action: "screen:MusicScreen", color: "#A83B32FF" }
+        { title: "Podcasts", action: "screen:PodcastsScreen", color: "#8E2F8FFF" }
+        { title: "Filmes e TV", action: "screen:MoviesScreen", color: "#A9601AFF" }
+        { title: "Favoritos", action: "screen:BookmarksScreen", color: "#3A5A80FF" }
     ]
 end function

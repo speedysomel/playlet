@@ -30,5 +30,5 @@ end function
 
 function OnFocusPercent() as void
     ' dark text over the light focus highlight
-    m.nameLabel.color = m.top.itemHasFocus ? "0x262626FF" : "0xFFFFFFFF"
+    m.nameLabel.color = m.top.itemHasFocus ? "#262626FF" : "#FFFFFFFF"
 end function
