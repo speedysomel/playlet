@@ -6,7 +6,7 @@
     <children>
         <Rectangle id="divider" width="270" height="1" translation="[5,-3]" color="0xFFFFFF66" visible="false" />
         <CirclePoster id="avatar" width="40" height="40" translation="[8,5]" />
-        <Label id="nameLabel" width="215" height="50" translation="[60,0]" vertAlign="center" color="0xFFFFFFFF">
+        <Label id="nameLabel" width="215" height="50" translation="[60,0]" vertAlign="center" color="0xEBEBEBFF">
             <Font role="font" uri="font:SystemFontFile" size="22" />
         </Label>
     </children>
