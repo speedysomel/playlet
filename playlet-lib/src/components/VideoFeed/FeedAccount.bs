@@ -1,0 +1,24 @@
+import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/StringUtils.bs"
+
+namespace FeedAccount
+
+    ' Request options of the signed in YouTube account, or invalid without one. Task thread only.
+    function Options(profile as object) as object
+        if profile = invalid or profile.type <> "youtube"
+            return invalid
+        end if
+        auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(profile)
+        if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
+            LogWarn("No usable access token:", auth.state)
+            return invalid
+        end if
+        result = { accessToken: auth.token }
+        if not StringUtils.IsNullOrEmpty(auth.activeIdentifyToken)
+            result.onBehalfOfUser = auth.activeIdentifyToken
+        end if
+        return result
+    end function
+
+end namespace

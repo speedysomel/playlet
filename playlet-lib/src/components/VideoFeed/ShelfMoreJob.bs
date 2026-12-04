@@ -1,0 +1,73 @@
+import "pkg:/components/Services/Innertube/InnertubeService.bs"
+import "pkg:/components/Services/Invidious/InvidiousService.bs"
+import "pkg:/components/VideoFeed/FeedAccount.bs"
+import "pkg:/components/VideoFeed/FeedRows.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/Types.bs"
+
+' More cards at the end of a row: its own next page first, then videos related to the ones in it
+@job("ShelfMoreJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+    row = input.row
+    added = 0
+    try
+        added = LoadMore(row, input)
+    catch error
+        LogWarn("Failed to load more cards:", error)
+    end try
+    if added = 0
+        row.moreMisses = row.moreMisses + 1
+        if row.moreMisses >= 3
+            row.endless = false
+            row.moreToken = ""
+        end if
+    else
+        row.moreMisses = 0
+    end if
+    row.loadingMore = false
+    JobSuccess()
+end function
+
+function LoadMore(row as object, input as object) as integer
+    service = new Invidious.InvidiousService(input.invidious)
+    instance = service.GetInstance()
+
+    seen = {}
+    videoIds = []
+    for each child in row.getChildren(-1, 0)
+        id = ""
+        if child.type = "video"
+            id = child.videoId
+            videoIds.push(id)
+            seen[id] = true
+        else if child.type = "playlist"
+            seen[child.playlistId] = true
+        else if child.type = "channel"
+            seen[child.authorId] = true
+        end if
+    end for
+
+    added = 0
+    if row.moreToken <> ""
+        options = FeedAccount.Options(input.profile)
+        if options = invalid
+            options = {}
+        end if
+        options.continuation = row.moreToken
+        result = InnertubeService.HarvestBrowse("", options)
+        row.moreToken = ValidString(result.continuation)
+        added = FeedRows.Append(row, result.items, instance, seen)
+    end if
+
+    if added = 0 and row.endless
+        for attempt = 1 to 3
+            if videoIds.Count() = 0 or added > 0
+                exit for
+            end if
+            seed = videoIds[Rnd(videoIds.Count()) - 1]
+            added = FeedRows.Append(row, InnertubeService.GetRelated(seed), instance, seen)
+        end for
+    end if
+    return added
+end function

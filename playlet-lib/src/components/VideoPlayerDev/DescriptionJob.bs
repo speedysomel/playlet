@@ -1,0 +1,21 @@
+import "pkg:/components/Services/Innertube/InnertubeService.bs"
+import "pkg:/source/utils/Types.bs"
+
+@job("DescriptionJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+    result = InnertubeService.GetVideoDescription(input.videoId, JobGetCancellation())
+    content = input.player.content
+    if content = invalid or content.videoId <> input.videoId
+        return
+    end if
+    text = ValidString(result.text)
+    if result.error <> invalid
+        text = "Não foi possível buscar a descrição: " + ValidString(result.error)
+    else if text = ""
+        text = "O canal não escreveu descrição neste vídeo."
+    else
+        content.update({ videoDescription: text }, true)
+    end if
+    input.textNode.text = text
+end function

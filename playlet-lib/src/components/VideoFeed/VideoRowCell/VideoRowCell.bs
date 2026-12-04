@@ -10,6 +10,7 @@ function Init()
     m.smallestSystemFont = m.top.FindNode("smallestSystemFont")
     m.smallestBoldSystemFont = m.top.FindNode("smallestBoldSystemFont")
     m.progressRect = m.top.FindNode("progressRect")
+    m.badge4k = m.top.FindNode("badge4k")
 end function
 
 function OnContentSet() as void
@@ -52,6 +53,15 @@ function OnContentSet() as void
         end if
     end if
     m.top.viewCountDate = viewCountDate
+
+    ' the TV client lists the "4K" badge among the text lines
+    is4k = false
+    for each line in ValidArray(lines)
+        if (" " + ValidString(line) + " ").InStr(" 4K ") >= 0
+            is4k = true
+        end if
+    end for
+    m.badge4k.visible = is4k
 
     m.top.thumbnailUri = content.thumbnail
 

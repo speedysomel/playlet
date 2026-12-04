@@ -14,7 +14,7 @@ import "pkg:/components/VideoPlayerDev/SponsorBlockController.bs"
 import "pkg:/components/VideoPlayerDev/TransportController.bs"
 import "pkg:/components/VideoPlayerDev/VideoNode.bs"
 import "pkg:/components/VideoQueue/VideoQueueUtils.bs"
-import "pkg:/source/utils/LocalLists.bs"
+import "pkg:/source/utils/CodecCapabilities.bs"
 import "pkg:/source/utils/Locale.bs"
 import "pkg:/source/utils/Logging.bs"
 import "pkg:/source/utils/RemoteKeys.bs"
@@ -83,6 +83,8 @@ function Initialize()
     m.settingsPanel = m.top.findNode("settingsPanel")
     m.settingsTitle = m.top.findNode("settingsTitle")
     m.settingsList = m.top.findNode("settingsList")
+    m.descriptionText = m.top.findNode("descriptionText")
+    m.badge4k = m.top.findNode("badge4k")
     m.armedTimerId = TransportController.Timer.None ' which module timer the single transportTimer holds
     m.lastCommitSeq = 0
     m.lastFinishSeq = 0
@@ -363,7 +365,7 @@ function OnKeyEvent(key as string, press as boolean) as boolean
     ' the open settings panel takes every key the list did not use
     if m.settingsPage <> ""
         if press and (key = RemoteKeys.Back or key = RemoteKeys.Left)
-            if m.settingsPage = "main"
+            if m.settingsPage = "main" or m.settingsPage = "description"
                 CloseSettings()
             else
                 ShowSettingsPage("main")
@@ -613,6 +615,10 @@ function ActivateButton(index as integer) as void
         VideoQueueUtils.ToggleVideoPictureInPicture(m.videoQueue)
     else if index = PlayerCoordinatorLogic.PlayerButton.Channel
         OpenCurrentChannel()
+    else if index = PlayerCoordinatorLogic.PlayerButton.Next
+        PlayNextRecommended()
+    else if index = PlayerCoordinatorLogic.PlayerButton.Previous
+        PlayPreviousWatched()
     else if index = PlayerCoordinatorLogic.PlayerButton.Description
         ShowDescription()
     else if index = PlayerCoordinatorLogic.PlayerButton.Like
@@ -633,14 +639,25 @@ end function
 
 function ShowDescription() as void
     content = m.top.content
-    if content = invalid
+    if content = invalid or m.settingsPanel = invalid
         return
     end if
+    CloseSettings()
+    m.autoHide.control = "stop"
+    m.settingsPage = "description"
+    m.settingsTitle.text = "Descrição"
+    m.settingsList.visible = false
+    m.descriptionText.visible = true
     text = ValidString(content.videoDescription)
-    if StringUtils.IsNullOrEmpty(text)
-        text = "Sem descrição."
+    if text = ""
+        m.descriptionText.text = "Carregando descrição..."
+        input = { videoId: content.videoId, player: m.top, textNode: m.descriptionText }
+        JobSystem.QueueJob(m.top.jobQueue, Jobs.DescriptionJob, input, JobSystem.CreateCallback())
+    else
+        m.descriptionText.text = text
     end if
-    DialogUtils.ShowDialogEx({ title: content.title, message: text })
+    m.settingsPanel.visible = true
+    NodeSetFocus(m.descriptionText, true)
 end function
 
 function ToggleSaved() as void
@@ -648,25 +665,102 @@ function ToggleSaved() as void
     if content = invalid
         return
     end if
-    videoId = ValidString(content.videoId)
     remove = m.buttonRow.saved
-    if remove
-        LocalLists.Remove(LocalLists.WATCH_LATER, videoId)
-    else
-        RememberVideo(LocalLists.WATCH_LATER)
-    end if
     m.buttonRow.saved = not remove
-    input = { videoId: videoId, remove: remove, profile: m.top.profilesService.currentProfile }
+    input = { videoId: content.videoId, remove: remove, profile: m.top.profilesService.currentProfile }
     JobSystem.QueueJob(m.top.jobQueue, Jobs.WatchLaterJob, input, JobSystem.CreateCallback())
 end function
 
-function RememberVideo(key as string) as void
-    content = m.top.content
-    if content = invalid
+' The videos watched since the app opened, newest last. Players are recreated per video, so it is global.
+function WatchedStack() as object
+    if not m.global.hasField("watchStack")
+        m.global.addField("watchStack", "array", false)
+    end if
+    return m.global.watchStack
+end function
+
+function RememberWatched(content as object) as void
+    stack = WatchedStack()
+    videoId = ValidString(content.videoId)
+    if stack.Count() = 0 or stack.Peek().videoId <> videoId
+        stack.push({ videoId: videoId, title: ValidString(content.title) })
+    end if
+    while stack.Count() > 30
+        stack.Shift()
+    end while
+    m.global.watchStack = stack
+    m.buttonRow.hasPrevious = stack.Count() > 1
+end function
+
+function PlayPreviousWatched() as void
+    stack = WatchedStack()
+    if stack.Count() < 2
+        m.buttonRow.nudge = true
         return
     end if
+    stack.Pop()
+    previous = stack.Pop()
+    m.global.watchStack = stack
+    video = CreateObject("roSGNode", "VideoContentNode")
+    video.videoId = previous.videoId
+    video.title = previous.title
+    m.videoQueue.playVideo = video
+end function
+
+' The first video of the first row under the player that was not watched yet
+function PlayNextRecommended() as void
+    watched = {}
+    for each entry in WatchedStack()
+        watched[entry.videoId] = true
+    end for
+    content = invalid
+    if m.recommended <> invalid
+        content = m.recommended.content
+    end if
+    if content <> invalid and content.getChildCount() > 0
+        for each item in content.getChild(0).getChildren(-1, 0)
+            if item.type = "video" and not watched.DoesExist(item.videoId)
+                m.videoQueue.playVideo = item
+                return
+            end if
+        end for
+    end if
+    m.buttonRow.nudge = true
+end function
+
+' Playable and best offered heights of the current video
+function VideoHeights() as object
+    heights = { offered: {}, playable: {} }
+    content = m.top.content
+    if content = invalid
+        return heights
+    end if
     metadata = ValidAssociativeArray(content.metadata)
-    LocalLists.Add(key, ValidString(content.videoId), content.title, metadata.author, content.authorId, metadata.lengthSeconds)
+    av1 = CodecCapabilities.CanDecodeAv1()
+    for each stream in ValidArray(metadata.adaptiveFormats)
+        mimeType = ValidString(stream.type)
+        height = ValidInt(stream.height)
+        if height <= 0 or not mimeType.startsWith("video")
+            continue for
+        end if
+        ' wide videos are shorter than their quality name
+        label = ValidString(stream.qualityLabel)
+        if label.InStr("p") > 0
+            height = label.Left(label.InStr("p")).ToInt()
+        end if
+        key = height.ToStr()
+        heights.offered[key] = true
+        if mimeType.startsWith("video/mp4") and (mimeType.InStr("avc1") >= 0 or (av1 and mimeType.InStr("av01") >= 0))
+            heights.playable[key] = true
+        end if
+    end for
+    return heights
+end function
+
+function Update4kBadge() as void
+    if m.badge4k <> invalid
+        m.badge4k.visible = VideoHeights().offered.DoesExist("2160")
+    end if
 end function
 
 function ToggleCaptions() as void
@@ -729,8 +823,18 @@ function SettingsPage(page as string) as object
 
     if page = "quality"
         title = "Qualidade"
-        for each quality in ["auto", "1080p", "720p", "480p", "360p", "240p", "144p"]
-            entries.push({ label: QualityLabel(quality), kind: "quality", value: quality })
+        entries.push({ label: QualityLabel("auto"), kind: "quality", value: "auto" })
+        heights = VideoHeights()
+        for each height in ["2160", "1440", "1080", "720", "480", "360", "240", "144"]
+            name = height + "p"
+            if height = "2160"
+                name += "  4K"
+            end if
+            if heights.playable.DoesExist(height) or heights.offered.Count() = 0
+                entries.push({ label: name, kind: "quality", value: height + "p" })
+            else if heights.offered.DoesExist(height)
+                entries.push({ label: name + " (TV não reproduz)", kind: "none" })
+            end if
         end for
     else if page = "captions"
         title = "Legendas"
@@ -774,6 +878,8 @@ function ShowSettingsPage(page as string) as void
     end for
     m.settingsTitle.text = settings.title
     m.settingsList.content = list
+    m.settingsList.visible = true
+    m.descriptionText.visible = false
     m.settingsList.jumpToItem = 0
 end function
 
@@ -794,6 +900,7 @@ function CloseSettings() as void
     m.settingsPage = ""
     m.settingsPanel.visible = false
     NodeSetFocus(m.settingsList, false)
+    NodeSetFocus(m.descriptionText, false)
     NodeSetFocus(m.top, true)
     ArmAutoHide()
 end function
@@ -948,8 +1055,8 @@ function SyncPlayerDetails() as void
         input = { authorId: authorId, buttonRow: m.buttonRow }
         JobSystem.QueueJob(m.top.jobQueue, Jobs.ChannelAvatarJob, input, JobSystem.CreateCallback())
     end if
-    m.buttonRow.saved = LocalLists.Contains(LocalLists.WATCH_LATER, ValidString(content.videoId))
-    RememberVideo(LocalLists.HISTORY)
+    RememberWatched(content)
+    Update4kBadge()
     if m.recommended <> invalid and not m.recommendedLoaded
         m.recommendedLoaded = true
         metadata = ValidAssociativeArray(content.metadata)
@@ -1638,6 +1745,9 @@ function StartVideoContentJob(videoContentNode as object)
     m.buttonRow.saved = false
     m.buttonRow.channelThumb = ""
     m.buttonRow.avatarFor = ""
+    if m.badge4k <> invalid
+        m.badge4k.visible = false
+    end if
     CloseSettings()
     ExitRecommended()
     if m.gridJob <> invalid

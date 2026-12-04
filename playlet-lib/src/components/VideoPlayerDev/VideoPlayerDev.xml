@@ -102,6 +102,11 @@
                         color="0xFEFEFEFF" horizAlign="left" vertAlign="top" wrap="false">
                         <Font role="font" uri="font:SystemFontFile" size="24" />
                     </Label>
+                    <Rectangle id="badge4k" width="44" height="26" color="0xEBEBEBFF" visible="false">
+                        <Label text="4K" width="44" height="26" horizAlign="center" vertAlign="center" color="0x161616FF">
+                            <Font role="font" uri="font:BoldSystemFontFile" size="18" />
+                        </Label>
+                    </Rectangle>
                 </LayoutGroup>
                 <Clock id="clock" />
             </Group>
@@ -156,6 +161,9 @@
                 vertFocusAnimationStyle="floatingFocus"
                 color="0xEBEBEBFF"
                 focusedColor="0x262626FF" />
+            <ScrollableText id="descriptionText" translation="[830,130]" width="420" height="540" color="0xEBEBEBFF" visible="false">
+                <Font role="font" uri="font:SystemFontFile" size="22" />
+            </ScrollableText>
         </Group>
 
     </children>

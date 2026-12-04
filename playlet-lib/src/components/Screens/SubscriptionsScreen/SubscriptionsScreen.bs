@@ -92,9 +92,11 @@ function ShowFocusedChannel() as void
     m.shownIndex = index
 
     if index = 0
+        m.rowList.shelfBrowseId = "subscriptions"
         m.rowList.feeds = [FeedFor("Novidades", "auth_feed", invalid)]
         return
     end if
+    m.rowList.shelfBrowseId = ""
     m.rowList.feeds = [
         FeedFor(item.title + " - Vídeos", "channel_videos", item.authorId)
         FeedFor("Shorts", "channel_shorts", item.authorId)

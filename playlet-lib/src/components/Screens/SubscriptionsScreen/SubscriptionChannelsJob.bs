@@ -1,7 +1,6 @@
 import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
-import "pkg:/source/utils/LocalLists.bs"
 import "pkg:/source/utils/StringUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
@@ -11,6 +10,7 @@ function ExecuteJob() as void
     channels = []
     watched = {}
     problem = ""
+    frequent = []
 
     try
         if input.profile = invalid
@@ -20,6 +20,7 @@ function ExecuteJob() as void
             if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
                 problem = "A conta precisa de novo login (" + ValidString(auth.state) + ")."
             else if input.profile.type = "youtube"
+                frequent = FrequentChannels(AccountOptions(auth))
                 options = AccountOptions(auth)
                 info = {}
                 channels = InnertubeService.GetSubscribedChannels(options, info)
@@ -42,37 +43,40 @@ function ExecuteJob() as void
         problem = "Erro ao listar inscrições: " + ValidString(error.message)
     end try
 
-    for each video in LocalLists.GetItems(LocalLists.HISTORY)
-        id = ValidString(video.authorId)
-        if id <> ""
-            watched[id] = ValidInt(watched[id]) + 1
-        end if
-    end for
-
-    if channels.Count() = 0
-        channels = ChannelsFromThisTv()
-        if channels.Count() > 0
-            problem += " Mostrando canais assistidos nesta TV."
-        end if
+    if channels.Count() = 0 and frequent.Count() > 0
+        problem = ""
     end if
     input.screen.status = problem
 
-    ' most watched first (up to 6), then everything else from A to Z
+    ' the home page's "most watched channels" lead (or the history count), the rest go from A to Z
     ranked = []
-    others = []
-    for each channel in channels
-        channel.views = ValidInt(watched[ValidString(channel.authorId)])
-        channel.sortName = LCase(ValidString(channel.author))
-        if channel.views > 0
+    listed = {}
+    for each channel in frequent
+        if ranked.Count() < 12
+            listed[channel.authorId] = true
             ranked.push(channel)
-        else
-            others.push(channel)
         end if
     end for
-    ranked.SortBy("views", "r")
-    while ranked.Count() > 6
-        others.push(ranked.Pop())
+    others = []
+    counted = []
+    for each channel in channels
+        if not listed.DoesExist(channel.authorId)
+            channel.views = ValidInt(watched[ValidString(channel.authorId)])
+            if ranked.Count() = 0 and channel.views > 0
+                counted.push(channel)
+            else
+                others.push(channel)
+            end if
+        end if
+    end for
+    counted.SortBy("views", "r")
+    while counted.Count() > 6
+        others.push(counted.Pop())
     end while
+    ranked.append(counted)
+    for each channel in others
+        channel.sortName = LCase(ValidString(channel.author))
+    end for
     others.SortBy("sortName")
     if others.Count() > 0 and ranked.Count() > 0
         others[0].divider = true
@@ -106,11 +110,18 @@ function AccountOptions(auth as object) as object
     return options
 end function
 
-function ChannelsFromThisTv() as object
+' Channel cards of the home page shelves
+function FrequentChannels(options as object) as object
+    options.maxShelves = 30
     channels = []
     seen = {}
-    for each video in LocalLists.GetItems(LocalLists.HISTORY)
-        InnertubeService.AddChannel(video.authorId, video.author, channels, seen)
+    result = InnertubeService.GetShelves("FEwhat_to_watch", options)
+    for each shelf in ValidArray(result.shelves)
+        for each item in shelf.items
+            if ValidString(item.videoId) = "" and ValidString(item.playlistId) = ""
+                InnertubeService.AddChannel(item.authorId, item.author, channels, seen, item.authorThumbnails)
+            end if
+        end for
     end for
     return channels
 end function

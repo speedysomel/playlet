@@ -1,0 +1,36 @@
+import "pkg:/components/Services/Innertube/InnertubeService.bs"
+import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
+import "pkg:/components/VideoFeed/FeedLoadState.bs"
+import "pkg:/source/utils/Types.bs"
+
+namespace FeedRows
+
+    function Create(content as object, title as string) as object
+        row = content.createChild("FeedContentNode")
+        row.title = title
+        row.feedSources = []
+        row.loadState = FeedLoadState.Loaded
+        return row
+    end function
+
+    ' Appends the cards not yet in seen; returns how many were added
+    function Append(row as object, items as dynamic, instance as dynamic, seen as object) as integer
+        nodes = []
+        for each item in ValidArray(items)
+            key = InnertubeService.ItemKey(item)
+            if key = "" or seen.DoesExist(key)
+                continue for
+            end if
+            node = InvidiousContent.ToRowCellContentNode(item, instance)
+            if node <> invalid
+                seen[key] = true
+                nodes.push(node)
+            end if
+        end for
+        if nodes.Count() > 0
+            row.appendChildren(nodes)
+        end if
+        return nodes.Count()
+    end function
+
+end namespace

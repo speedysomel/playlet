@@ -388,7 +388,7 @@ namespace InnertubeService
                 end if
                 info.videos = ValidInt(info.videos) + ValidArray(feed.items).Count()
                 for each item in ValidArray(feed.items)
-                    AddChannel(item.authorId, item.author, channels, seen)
+                    AddChannel(item.authorId, GetItemAuthor(item), channels, seen)
                 end for
             end for
 
@@ -492,11 +492,11 @@ namespace InnertubeService
                     end for
                 end for
                 if items.Count() > 0
-                    shelves.push({ title: shelf.title, items: items })
+                    shelves.push({ title: shelf.title, items: items, more: shelf.more })
                 end if
             end for
 
-            if found.continuation = "" or shelves.Count() >= 10
+            if found.continuation = "" or shelves.Count() >= OptionUtils.GetOrDefault(options, "maxShelves", 10)
                 exit for
             end if
             pageOptions.continuation = found.continuation
@@ -524,7 +524,8 @@ namespace InnertubeService
             if LCase(key) = "shelfrenderer"
                 ' big carousels at the top of the page advertise paid content
                 if ObjectUtils.Dig(value, ["headerRenderer", "heroCarouselHeaderRenderer"]) = invalid and value["content"] <> invalid
-                    found.shelves.push({ title: GetShelfTitle(value), content: value["content"] })
+                    more = ValidString(ObjectUtils.Dig(value, ["content", "horizontalListRenderer", "continuations", 0, "nextContinuationData", "continuation"]))
+                    found.shelves.push({ title: GetShelfTitle(value), content: value["content"], more: more })
                 end if
             else
                 if (LCase(key) = "sectionlistrenderer" or LCase(key) = "sectionlistcontinuation") and found.continuation = ""
@@ -566,6 +567,238 @@ namespace InnertubeService
             return ""
         end if
         return NormalizeImageUrl(ObjectUtils.Dig(response.Json(), ["metadata", "channelMetadataRenderer", "avatar", "thumbnails", 0, "url"]))
+    end function
+
+    ' TV video tiles carry the channel name only as their first text line
+    function GetItemAuthor(item as object) as string
+        author = ValidString(item.author)
+        if author = "" and IsArray(item.lines) and item.lines.Count() > 0
+            author = ValidString(item.lines[0]).Trim()
+        end if
+        return author
+    end function
+
+    function ItemKey(item as object) as string
+        key = ValidString(item.videoId) + ValidString(item.playlistId)
+        if key = ""
+            key = ValidString(item.authorId)
+        end if
+        return key
+    end function
+
+    ' Every video, playlist and channel card of a response, whatever containers hold them
+    function HarvestData(data as object, request as object, disableShorts as boolean) as object
+        found = { nodes: [], continuation: "" }
+        CollectCards(data, found, 0)
+        items = []
+        seen = {}
+        if found.nodes.Count() > 0
+            feeds = Innertube.ParseResponseDataForFeeds(found.nodes, {
+                noContainers: true
+                request: request
+                disableShorts: disableShorts
+            })
+            for each feed in feeds
+                for each item in ValidArray(feed.items)
+                    key = ItemKey(item)
+                    if key <> "" and not seen.DoesExist(key)
+                        seen[key] = true
+                        items.push(item)
+                    end if
+                end for
+            end for
+        end if
+        return { items: items, continuation: found.continuation }
+    end function
+
+    function CollectCards(node as object, found as object, depth as integer) as void
+        if depth > 40
+            return
+        end if
+        if IsArray(node)
+            for each child in node
+                CollectCards(child, found, depth + 1)
+            end for
+            return
+        end if
+        if not IsAssociativeArray(node)
+            return
+        end if
+        cards = {
+            "tilerenderer": true
+            "videorenderer": true
+            "compactvideorenderer": true
+            "gridvideorenderer": true
+            "playlistvideorenderer": true
+            "gridplaylistrenderer": true
+            "lockupviewmodel": true
+        }
+        for each key in node
+            value = node[key]
+            name = LCase(key)
+            if cards.DoesExist(name)
+                card = {}
+                card[key] = value
+                found.nodes.push(card)
+            else
+                if name = "nextcontinuationdata"
+                    found.continuation = ValidString(ObjectUtils.Dig(value, ["continuation"]))
+                else if name = "continuationcommand"
+                    found.continuation = ValidString(ObjectUtils.Dig(value, ["token"]))
+                end if
+                CollectCards(value, found, depth + 1)
+            end if
+        end for
+    end function
+
+    ' One page of an account (or continuation) browse, as a flat list of cards
+    function HarvestBrowse(browseId as string, options as object) as object
+        request = Innertube.CreateBrowseRequest(browseId, Innertube.ClientType.Tv, options)
+        accessToken = OptionUtils.Get(options, "accessToken")
+        if accessToken <> invalid
+            request.Header("Authorization", "Bearer " + accessToken)
+        end if
+        request.Cancellation(OptionUtils.Get(options, "cancellation"))
+        request.NoCache()
+        response = request.Await()
+        if not response.IsSuccess()
+            return { items: [], continuation: "", error: response.ErrorMessage() }
+        end if
+        data = response.Json()
+        if data = invalid
+            return { items: [], continuation: "", error: "resposta vazia" }
+        end if
+        return HarvestData(data, request, OptionUtils.GetOrDefault(options, "disableShorts", false))
+    end function
+
+    ' YouTube's "up next" videos for a video
+    function GetRelated(videoId as string, cancellation = invalid as object) as object
+        request = Innertube.CreateNextRequest({ "videoId": videoId })
+        request.Cancellation(cancellation)
+        response = request.Await()
+        if not response.IsSuccess()
+            return []
+        end if
+        data = response.Json()
+        if data = invalid
+            return []
+        end if
+        videos = []
+        for each item in HarvestData(data, request, false).items
+            if ValidString(item.videoId) <> "" and item.videoId <> videoId
+                videos.push(item)
+            end if
+        end for
+        return videos
+    end function
+
+    function GetVideoDescription(videoId as string, cancellation = invalid as object) as object
+        request = Innertube.CreateNextRequest({ "videoId": videoId })
+        request.Cancellation(cancellation)
+        response = request.Await()
+        found = { text: "" }
+        if response.IsSuccess()
+            FindDescription(response.Json(), found, 0)
+        end if
+        if found.text = ""
+            ' the web player response carries the description too
+            payload = {
+                "context": Innertube.CreateContext(Innertube.ClientType.Web, CreateObject("roDeviceInfo"), {})
+                "videoId": videoId
+            }
+            playerRequest = HttpClient.Post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false").JsonBody(payload)
+            playerRequest.Headers(Innertube.CreateHeaders(Innertube.ClientType.Web))
+            playerRequest.Cancellation(cancellation)
+            playerResponse = playerRequest.Await()
+            if playerResponse.IsSuccess()
+                found.text = ValidString(ObjectUtils.Dig(playerResponse.Json(), ["videoDetails", "shortDescription"]))
+            else if not response.IsSuccess()
+                return { error: playerResponse.ErrorMessage() }
+            end if
+        end if
+        return { text: found.text }
+    end function
+
+    function FindDescription(node as object, found as object, depth as integer) as void
+        if depth > 40 or found.text <> ""
+            return
+        end if
+        if IsArray(node)
+            for each child in node
+                FindDescription(child, found, depth + 1)
+            end for
+            return
+        end if
+        if not IsAssociativeArray(node)
+            return
+        end if
+        for each key in node
+            value = node[key]
+            name = LCase(key)
+            if name = "attributeddescriptionbodytext"
+                found.text = ValidString(ObjectUtils.Dig(value, ["content"]))
+            else if name = "videosecondaryinforenderer"
+                found.text = ValidString(ObjectUtils.Dig(value, ["attributedDescription", "content"]))
+                if found.text = ""
+                    found.text = ValidString(Innertube.ParseText(ObjectUtils.Dig(value, ["description"])))
+                end if
+            end if
+            if found.text <> ""
+                return
+            end if
+            FindDescription(value, found, depth + 1)
+        end for
+    end function
+
+    function GetNewestSubscriptionVideos(options as object) as object
+        pageOptions = {}
+        pageOptions.Append(options)
+        videos = []
+        seen = {}
+        token = ""
+        failure = ""
+        age = 0
+        regex = CreateObject("roRegex", "(\d+)\s*(segundo|second|minut|hora|hour|dia|day|semana|week|m.s|month|ano|year)", "i")
+        minutes = { "segundo": 0, "second": 0, "minut": 1, "hora": 60, "hour": 60, "dia": 1440, "day": 1440, "semana": 10080, "week": 10080, "ano": 525600, "year": 525600 }
+        for page = 1 to 4
+            result = HarvestBrowse("FEsubscriptions", pageOptions)
+            if result.error <> invalid
+                failure = result.error
+                exit for
+            end if
+            for each item in result.items
+                id = ValidString(item.videoId)
+                if id = "" or seen.DoesExist(id)
+                    continue for
+                end if
+                seen[id] = true
+                text = ValidString(item.publishedText)
+                for each line in ValidArray(item.lines)
+                    text += " " + ValidString(line)
+                end for
+                match = regex.Match(text)
+                if match.Count() > 2
+                    unit = LCase(match[2])
+                    size = 43200
+                    if minutes.DoesExist(unit)
+                        size = minutes[unit]
+                    end if
+                    age = match[1].ToInt() * size
+                end if
+                videos.push({ age: age, video: item })
+            end for
+            token = result.continuation
+            if token = ""
+                exit for
+            end if
+            pageOptions.continuation = token
+        end for
+        videos.SortBy("age")
+        sorted = []
+        for each entry in videos
+            sorted.push(entry.video)
+        end for
+        return { items: sorted, continuation: token, error: failure }
     end function
 
     function GetWatchHistory(options = invalid as object) as object

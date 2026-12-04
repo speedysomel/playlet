@@ -1,49 +1,73 @@
-import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
-import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
-import "pkg:/components/VideoFeed/FeedLoadState.bs"
+import "pkg:/components/VideoFeed/FeedAccount.bs"
+import "pkg:/components/VideoFeed/FeedRows.bs"
 import "pkg:/source/utils/Logging.bs"
-import "pkg:/source/utils/StringUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
-' The grid under the player: related and account videos, three per row, and a row of shortcuts
+' Rows under the player: related videos first, then account recommendations, then shortcuts
 @job("PlayerGridJob")
 function ExecuteJob() as void
     input = JobGetInput()
-    videos = []
+    service = new Invidious.InvidiousService(input.invidious)
+    instance = service.GetInstance()
+    content = CreateObject("roSGNode", "ContentNode")
     seen = {}
     seen[input.videoId] = true
 
-    AddVideos(videos, seen, input.related, 18)
+    related = FeedRows.Create(content, "Relacionados a este vídeo")
     try
-        AddVideos(videos, seen, LoadAccountVideos(input.profile), 36)
+        FeedRows.Append(related, InnertubeService.GetRelated(input.videoId, JobGetCancellation()), instance, seen)
     catch error
-        LogWarn("Failed to load account videos for the player:", error)
+        LogWarn("Failed to load related videos:", error)
     end try
+    FeedRows.Append(related, input.related, instance, seen)
+    if related.getChildCount() = 0
+        content.removeChild(related)
+    else
+        related.endless = true
+    end if
+
+    shelfRows = 0
+    try
+        options = FeedAccount.Options(input.profile)
+        if options <> invalid
+            options.cancellation = JobGetCancellation()
+            result = InnertubeService.GetShelves("FEwhat_to_watch", options)
+            for each shelf in ValidArray(result.shelves)
+                if shelfRows >= 6
+                    exit for
+                end if
+                row = FeedRows.Create(content, shelf.title)
+                if FeedRows.Append(row, shelf.items, instance, seen) = 0 or row.getChild(0).type <> "video"
+                    content.removeChild(row)
+                    continue for
+                end if
+                row.moreToken = ValidString(shelf.more)
+                row.endless = true
+                shelfRows += 1
+            end for
+        end if
+    catch error
+        LogWarn("Failed to load account rows for the player:", error)
+    end try
+
+    if shelfRows = 0 and related.getChildCount() > 1
+        row = FeedRows.Create(content, "Você também pode gostar")
+        seed = related.getChild(1).videoId
+        if FeedRows.Append(row, InnertubeService.GetRelated(seed, JobGetCancellation()), instance, seen) = 0
+            content.removeChild(row)
+        else
+            row.endless = true
+        end if
+    end if
 
     if JobIsCancelled()
         JobCancel()
         return
     end if
 
-    service = new Invidious.InvidiousService(input.invidious)
-    instance = service.GetInstance()
-
-    content = CreateObject("roSGNode", "ContentNode")
-    row = invalid
-    for each video in videos
-        node = InvidiousContent.ToRowCellContentNode(video, instance)
-        if node = invalid
-            continue for
-        end if
-        if row = invalid or row.getChildCount() >= 3
-            row = CreateRow(content, content.getChildCount() = 0 ? "Recomendados" : " ")
-        end if
-        row.appendChild(node)
-    end for
-
-    shortcuts = CreateRow(content, " ")
+    shortcuts = FeedRows.Create(content, " ")
     for each shortcut in [["Voltar ao vídeo", "player:back"], ["Descrição", "player:description"], ["Pesquisar", "player:search"], ["Início", "player:home"]]
         tile = shortcuts.createChild("ActionContentNode")
         tile.title = shortcut[0]
@@ -53,45 +77,4 @@ function ExecuteJob() as void
 
     input.rowList.content = content
     JobSuccess()
-end function
-
-function CreateRow(content as object, title as string) as object
-    row = content.createChild("FeedContentNode")
-    row.title = title
-    row.feedSources = []
-    row.loadState = FeedLoadState.Loaded
-    return row
-end function
-
-function AddVideos(videos as object, seen as object, items as dynamic, limit as integer) as void
-    for each item in ValidArray(items)
-        if videos.Count() >= limit
-            return
-        end if
-        id = ValidString(item.videoId)
-        if id <> "" and not seen.DoesExist(id)
-            seen[id] = true
-            videos.push(item)
-        end if
-    end for
-end function
-
-function LoadAccountVideos(profile as object) as object
-    if profile = invalid or profile.type <> "youtube"
-        return []
-    end if
-    auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(profile)
-    if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
-        return []
-    end if
-    options = { accessToken: auth.token, cancellation: JobGetCancellation() }
-    if not StringUtils.IsNullOrEmpty(auth.activeIdentifyToken)
-        options.onBehalfOfUser = auth.activeIdentifyToken
-    end if
-    result = InnertubeService.GetShelves("FEwhat_to_watch", options)
-    videos = []
-    for each shelf in ValidArray(result.shelves)
-        videos.append(shelf.items)
-    end for
-    return videos
 end function

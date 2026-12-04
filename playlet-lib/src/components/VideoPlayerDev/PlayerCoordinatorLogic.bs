@@ -50,13 +50,15 @@ namespace PlayerCoordinatorLogic
         Channel = 0
         Description = 1
         Subscribe = 2
-        PlayPause = 3
-        Like = 4
-        Dislike = 5
-        Save = 6
-        Minimize = 7
-        Captions = 8
-        Settings = 9
+        Previous = 3
+        PlayPause = 4
+        Next = 5
+        Like = 6
+        Dislike = 7
+        Save = 8
+        Minimize = 9
+        Captions = 10
+        Settings = 11
     end enum
 
     ' The two focus targets above/at the trackbar: the bar itself (Left/Right scrub, the cursor grows) and the

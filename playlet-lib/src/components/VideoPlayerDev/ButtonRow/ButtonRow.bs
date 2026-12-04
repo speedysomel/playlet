@@ -7,7 +7,9 @@ function Init()
         m.top.findNode("ChannelButton")
         m.top.findNode("DescriptionButton")
         m.top.findNode("SubscribeButton")
+        m.top.findNode("PreviousButton")
         m.top.findNode("PlayPauseButton")
+        m.top.findNode("NextButton")
         m.top.findNode("LikeButton")
         m.top.findNode("DislikeButton")
         m.top.findNode("SaveButton")
@@ -17,7 +19,7 @@ function Init()
     ]
     m.top.buttonCount = m.buttons.Count() ' coordinator reads this to clamp focus
 
-    for each field in ["transportMode", "rowFocused", "focusedIndex", "playing", "liked", "disliked", "saved", "isSubscribed"]
+    for each field in ["transportMode", "rowFocused", "focusedIndex", "playing", "liked", "disliked", "saved", "isSubscribed", "hasPrevious"]
         m.top.ObserveField(field, FuncName(Repaint))
     end for
     m.top.ObserveField("nudge", FuncName(OnNudge))
@@ -38,10 +40,11 @@ function Repaint() as void
 
     ' toggleState true shows the first icon
     m.buttons[2].text = m.top.isSubscribed ? "Inscrito" : "Inscrever-se"
-    m.buttons[3].toggleState = not m.top.playing
-    m.buttons[4].toggleState = not m.top.liked
-    m.buttons[5].toggleState = not m.top.disliked
-    m.buttons[6].toggleState = not m.top.saved
+    m.buttons[3].opacity = m.top.hasPrevious ? 1.0 : 0.35
+    m.buttons[4].toggleState = not m.top.playing
+    m.buttons[6].toggleState = not m.top.liked
+    m.buttons[7].toggleState = not m.top.disliked
+    m.buttons[8].toggleState = not m.top.saved
 
     for i = 0 to m.buttons.Count() - 1
         m.buttons[i].focused = m.top.rowFocused and i = m.top.focusedIndex

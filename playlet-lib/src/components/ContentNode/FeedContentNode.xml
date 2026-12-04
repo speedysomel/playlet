@@ -3,5 +3,10 @@
         <field id="feedSources" type="array" />
         <field id="feedSourcesIndex" type="integer" />
         <field id="loadState" type="string" />
+        <!-- keep adding related videos as the row is scrolled -->
+        <field id="endless" type="boolean" />
+        <field id="moreToken" type="string" />
+        <field id="loadingMore" type="boolean" />
+        <field id="moreMisses" type="integer" />
     </interface>
 </component>

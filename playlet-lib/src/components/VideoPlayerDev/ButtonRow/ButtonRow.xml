@@ -24,6 +24,7 @@
         <field id="channelThumb" type="uri" alias="channelThumbPoster.uri" />
         <!-- channel whose picture is being fetched -->
         <field id="avatarFor" type="string" />
+        <field id="hasPrevious" type="boolean" />
         <field id="buttonCount" type="integer" value="0" /> <!-- read-only: set in Init from m.buttons -->
         <!-- pulse the focused button's scale nudge (a press that couldn't move focus: Left/Right clamped at
              the row's ends, Up at the top tier). -->
@@ -44,6 +45,12 @@
         </Group>
         <Group translation="[260,479]">
             <VideoPlayerButton id="SubscribeButton" backgroundColor="0xFFFFFF30" text="Inscrever-se" />
+        </Group>
+        <Group translation="[548,479]">
+            <VideoPlayerButton id="PreviousButton" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/player/previous.png" />
+        </Group>
+        <Group translation="[690,479]">
+            <VideoPlayerButton id="NextButton" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/player/next.png" />
         </Group>
         <Group translation="[608,468]">
             <VideoPlayerButton id="PlayPauseButton" size="64" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/player/play.png" iconUri2="pkg:/images/icons/player/pause.png" />

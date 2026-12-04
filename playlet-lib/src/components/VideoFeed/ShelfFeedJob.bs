@@ -1,24 +1,42 @@
-import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
-import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
+import "pkg:/components/VideoFeed/FeedAccount.bs"
 import "pkg:/components/VideoFeed/FeedLoadState.bs"
-import "pkg:/source/utils/LocalLists.bs"
+import "pkg:/components/VideoFeed/FeedRows.bs"
 import "pkg:/source/utils/Logging.bs"
-import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/RegistryUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
-' A page of account recommendations: one row per shelf, then the regular feeds, then a refresh card
+' A whole page of rows: account shelves or lists, then the regular feeds, then a refresh card
 @job("ShelfFeedJob")
 function ExecuteJob() as void
     input = JobGetInput()
     contentNode = CreateObject("roSGNode", "ContentNode")
+    service = new Invidious.InvidiousService(input.invidious)
+    instance = service.GetInstance()
 
-    shelves = []
+    AddHeader(contentNode, input.headerActions)
+
+    rows = 0
     try
-        shelves = LoadShelves(input)
+        options = invalid
+        if input.browseId <> "" and input.browseId <> "none"
+            options = FeedAccount.Options(input.profile)
+        end if
+        if options <> invalid
+            options.disableShorts = input.disableShorts
+            options.cancellation = JobGetCancellation()
+        end if
+
+        if input.browseId = "library"
+            AddLibraryRows(contentNode, options, instance)
+        else if input.browseId = "subscriptions"
+            rows = AddNewestRow(contentNode, options, instance)
+        else if options <> invalid
+            rows = AddShelfRows(contentNode, input.browseId, options, instance)
+        end if
     catch error
-        LogError("Failed to load recommendation shelves:", error)
+        LogError("Failed to load rows:", error)
     end try
 
     if JobIsCancelled()
@@ -26,135 +44,146 @@ function ExecuteJob() as void
         return
     end if
 
-    service = new Invidious.InvidiousService(input.invidious)
-    instance = service.GetInstance()
-
-    if input.headerActions <> invalid and input.headerActions.Count() > 0
-        header = CreateObject("roSGNode", "FeedContentNode")
-        header.title = " "
-        header.feedSources = []
-        header.loadState = FeedLoadState.Loaded
-        for each button in input.headerActions
-            tile = header.createChild("ActionContentNode")
-            tile.title = button.title
-            tile.action = button.action
-            tile.color = button.color
-            tile.HDItemWidth = 250
+    if input.browseId <> "library"
+        for each feed in input.feeds
+            if input.browseId = "FEwhat_to_watch"
+                ' the account shelves replace the generic rows
+                if rows > 0 and feed.id <> "subscriptions"
+                    continue for
+                end if
+            else if input.browseId = "subscriptions"
+                if rows > 0
+                    exit for
+                end if
+            else if rows >= 3
+                exit for
+            end if
+            contentNode.appendChild(CreateLazyRow(feed))
         end for
-        contentNode.appendChild(header)
     end if
 
-    isLibrary = input.browseId = ""
-    if isLibrary
-        AddLocalRow(contentNode, LocalLists.HISTORY, "Histórico (nesta TV)", instance)
-        AddLocalRow(contentNode, LocalLists.WATCH_LATER, "Assistir mais tarde (nesta TV)", instance)
-        if input.profile = invalid
-            row = CreateStaticRow(contentNode, "Playlists e Gostei precisam da sua conta")
-            tile = row.createChild("ActionContentNode")
-            tile.title = "Entrar na conta"
-            tile.action = "screen:ProfileScreen"
-        end if
-    end if
-
-    shelfRows = 0
-    for each shelf in shelves
-        row = CreateObject("roSGNode", "FeedContentNode")
-        row.title = shelf.title
-        row.feedSources = []
-        row.loadState = FeedLoadState.Loaded
-        for each item in shelf.items
-            itemNode = InvidiousContent.ToRowCellContentNode(item, instance)
-            if itemNode <> invalid
-                row.appendChild(itemNode)
-            end if
-        end for
-        if row.getChildCount() > 0
-            contentNode.appendChild(row)
-            shelfRows += 1
-        end if
-    end for
-
-    for each feed in input.feeds
-        if isLibrary and input.profile = invalid
-            exit for
-        end if
-        if input.browseId = "FEwhat_to_watch"
-            ' the account shelves replace the generic rows
-            if shelfRows > 0 and feed.id <> "subscriptions"
-                continue for
-            end if
-        else if shelfRows >= 3
-            exit for
-        end if
-        contentNode.appendChild(CreateLazyRow(feed))
-    end for
-
-    refreshRow = CreateObject("roSGNode", "FeedContentNode")
-    refreshRow.title = "Quer ver outros vídeos?"
-    refreshRow.feedSources = []
-    refreshRow.loadState = FeedLoadState.Loaded
+    refreshRow = FeedRows.Create(contentNode, "Quer ver outros vídeos?")
     refreshRow.createChild("ActionContentNode").title = "Atualizar"
-    contentNode.appendChild(refreshRow)
 
     input.node.content = contentNode
     JobSuccess()
 end function
 
-function CreateStaticRow(contentNode as object, title as string) as object
-    row = contentNode.createChild("FeedContentNode")
-    row.title = title
-    row.feedSources = []
-    row.loadState = FeedLoadState.Loaded
-    return row
-end function
-
-function AddLocalRow(contentNode as object, key as string, title as string, instance as dynamic) as void
-    row = CreateStaticRow(contentNode, title)
-    row.id = key
-    for each item in LocalLists.GetItems(key)
-        itemNode = InvidiousContent.ToRowCellContentNode(item, instance)
-        if itemNode <> invalid
-            row.appendChild(itemNode)
-        end if
+function AddHeader(contentNode as object, buttons as dynamic) as void
+    if buttons = invalid or buttons.Count() = 0
+        return
+    end if
+    header = FeedRows.Create(contentNode, " ")
+    for each button in buttons
+        tile = header.createChild("ActionContentNode")
+        tile.title = button.title
+        tile.action = button.action
+        tile.color = button.color
+        tile.HDItemWidth = 250
     end for
-    if row.getChildCount() = 0
-        row.createChild("ActionContentNode").title = "Nada aqui ainda"
-    end if
 end function
 
-function LoadShelves(input as object) as object
-    profile = input.profile
-    if input.browseId = "" or input.browseId = "none" or profile = invalid or profile.type <> "youtube"
-        return []
-    end if
-
-    auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(profile)
-    if auth.state <> ProfileContentAuthTokenUtils.AccessTokenState.Ok
-        LogWarn("No usable access token for recommendations:", auth.state)
-        return []
-    end if
-
-    options = {
-        accessToken: auth.token
-        disableShorts: input.disableShorts
-        cancellation: JobGetCancellation()
-    }
-    if not StringUtils.IsNullOrEmpty(auth.activeIdentifyToken)
-        options.onBehalfOfUser = auth.activeIdentifyToken
-    end if
-
-    result = InnertubeService.GetShelves(input.browseId, options)
+function AddShelfRows(contentNode as object, browseId as string, options as object, instance as dynamic) as integer
+    result = InnertubeService.GetShelves(browseId, options)
     if result.error <> invalid
         LogWarn("Failed to load recommendation shelves:", result.error)
-        return []
+        return 0
     end if
-    return result.shelves
+    count = 0
+    for each shelf in result.shelves
+        row = FeedRows.Create(contentNode, shelf.title)
+        if FeedRows.Append(row, shelf.items, instance, {}) = 0
+            contentNode.removeChild(row)
+            continue for
+        end if
+        row.moreToken = ValidString(shelf.more)
+        row.endless = row.getChild(0).type = "video"
+        count += 1
+    end for
+    return count
+end function
+
+function AddNewestRow(contentNode as object, options as object, instance as dynamic) as integer
+    if options = invalid
+        return 0
+    end if
+    result = InnertubeService.GetNewestSubscriptionVideos(options)
+    row = FeedRows.Create(contentNode, "Mais novos das suas inscrições")
+    if FeedRows.Append(row, result.items, instance, {}) = 0
+        contentNode.removeChild(row)
+        return 0
+    end if
+    row.moreToken = ValidString(result.continuation)
+    return 1
+end function
+
+' The account's own lists, straight from YouTube
+function AddLibraryRows(contentNode as object, options as object, instance as dynamic) as void
+    ' lists an earlier version kept on the TV
+    RegistryUtils.Delete("local_history")
+    RegistryUtils.Delete("local_watch_later")
+
+    if options = invalid
+        row = FeedRows.Create(contentNode, "Entre na sua conta do YouTube para ver sua biblioteca")
+        tile = row.createChild("ActionContentNode")
+        tile.title = "Entrar na conta"
+        tile.action = "screen:ProfileScreen"
+        return
+    end if
+
+    sections = [
+        { id: "history", title: "Histórico", browseId: "FEhistory", words: ["hist"] }
+        { id: "watch_later", title: "Assistir mais tarde", browseId: "VLWL", words: ["tarde", "later"] }
+        { id: "playlists", title: "Playlists", browseId: "FEplaylist_aggregation", words: ["playlist"] }
+        { id: "liked", title: "Vídeos com Gostei", browseId: "VLLL", words: ["gostei", "liked"] }
+    ]
+    library = invalid
+    for each section in sections
+        if JobIsCancelled()
+            return
+        end if
+        row = FeedRows.Create(contentNode, section.title)
+        row.id = section.id
+        result = InnertubeService.HarvestBrowse(section.browseId, options)
+        added = FeedRows.Append(row, result.items, instance, {})
+        row.moreToken = ValidString(result.continuation)
+        if added = 0
+            ' the account's library page holds the same lists as shelves
+            if library = invalid
+                library = InnertubeService.GetShelves("FEmy_youtube", options)
+            end if
+            for each shelf in ValidArray(library.shelves)
+                if added = 0 and TitleMatches(shelf.title, section.words)
+                    added = FeedRows.Append(row, shelf.items, instance, {})
+                    row.moreToken = ValidString(shelf.more)
+                end if
+            end for
+        end if
+        if added = 0
+            reason = "o YouTube não enviou vídeos"
+            if result.error <> invalid
+                reason = ValidString(result.error)
+            end if
+            row.title = section.title + " - " + reason
+            row.createChild("ActionContentNode").title = "Tentar de novo"
+        end if
+    end for
+end function
+
+function TitleMatches(title as string, words as object) as boolean
+    for each word in words
+        if LCase(title).InStr(word) >= 0
+            return true
+        end if
+    end for
+    return false
 end function
 
 function CreateLazyRow(feed as object) as object
     row = CreateObject("roSGNode", "FeedContentNode")
     row.id = ValidString(feed.id)
     row.title = feed.title
+    row.endless = true
     row.feedSourcesIndex = 0
     row.loadState = FeedLoadState.None
     feedSources = feed.feedSources

@@ -38,6 +38,15 @@
                         translation="[8, 0]" />
                 </Rectangle>
                 <Rectangle
+                    id="badge4k"
+                    width="36"
+                    height="22"
+                    color="0x161616FF"
+                    translation="[8, 164]"
+                    visible="false">
+                    <Label text="4K" width="36" height="22" horizAlign="center" vertAlign="center" font="font:SmallestBoldSystemFont" />
+                </Rectangle>
+                <Rectangle
                     id="progressRect"
                     width="350"
                     height="5"
