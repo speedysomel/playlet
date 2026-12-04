@@ -5,6 +5,7 @@ import "pkg:/source/utils/CodecCapabilities.bs"
 import "pkg:/source/utils/Logging.bs"
 import "pkg:/source/utils/MathUtils.bs"
 import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
 import "pkg:/source/utils/UrlUtils.bs"
 
 ' Placeholders in a live manifest, filled on every refresh.
@@ -411,13 +412,13 @@ class DashManifest
             if pIndex <> -1
                 qualityLabel = qualityLabel.Mid(0, pIndex)
             end if
-            if qualityFilter[qualityLabel] = true
+            if ValidBool(qualityFilter[qualityLabel])
                 return true
             end if
         end if
 
         if stream.height <> invalid
-            if qualityFilter[ToString(stream.height)] = true
+            if ValidBool(qualityFilter[ToString(stream.height)])
                 return true
             end if
         end if
@@ -428,7 +429,7 @@ class DashManifest
             if pIndex <> -1
                 resolution = resolution.Mid(0, pIndex)
             end if
-            if qualityFilter[resolution] = true
+            if ValidBool(qualityFilter[resolution])
                 return true
             end if
         end if
@@ -437,7 +438,7 @@ class DashManifest
         if not StringUtils.IsNullOrEmpty(size)
             sizeParts = size.Split("x")
             if sizeParts.Count() = 2
-                if qualityFilter[sizeParts[1]] = true
+                if ValidBool(qualityFilter[sizeParts[1]])
                     return true
                 end if
             end if

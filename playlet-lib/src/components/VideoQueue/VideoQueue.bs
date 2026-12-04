@@ -13,6 +13,8 @@ function Init()
     m.top.content = m.content
     m.content.addField("index", "integer", false)
     m.content.index = m.top.index
+    m.reloadTimer = m.top.findNode("ReloadTimer")
+    m.reloadTimer.observeField("fire", FuncName(OnReloadTimer))
 end function
 
 function OnIndexChange()
@@ -133,6 +135,44 @@ function OnPlayVideo() as void
     m.top.index = index
 
     RemovePlayer()
+    m.top.play = true
+end function
+
+' Loads the playing video again (a quality change). The player asking for it is still inside its own
+' callback, so it is replaced a moment later.
+function OnReloadVideo() as void
+    videoNode = m.top.reloadVideo
+    if videoNode = invalid
+        return
+    end if
+
+    m.top.reloadVideo = invalid
+    m.pendingReload = videoNode
+    m.reloadingPlayer = m.top.player
+    m.reloadTimer.control = "stop"
+    m.reloadTimer.control = "start"
+end function
+
+function OnReloadTimer() as void
+    videoNode = m.pendingReload
+    player = m.reloadingPlayer
+    m.pendingReload = invalid
+    m.reloadingPlayer = invalid
+
+    ' the viewer closed the player or picked another video meanwhile
+    if videoNode = invalid or player = invalid or not player.isSameNode(m.top.player)
+        return
+    end if
+
+    index = m.top.index
+    if index < 0 or index >= m.content.getChildCount()
+        return
+    end if
+
+    RemovePlayer()
+    m.content.replaceChild(videoNode, index)
+    ' refreshes the index stored on the queue's nodes
+    m.top.index = index
     m.top.play = true
 end function
 

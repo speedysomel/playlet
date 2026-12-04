@@ -975,7 +975,7 @@ function ChangeQuality(quality as string) as void
     if content.Live <> true
         video.timestamp = Int(m.top.position)
     end if
-    m.videoQueue.playVideo = video
+    m.videoQueue.reloadVideo = video
 end function
 
 function StatsLines() as object
