@@ -57,9 +57,9 @@ namespace ChannelRows
     end function
 
     function SelectedTab(data as object) as string
-        for each tab in ValidArray(ObjectUtils.Dig(data, ["contents", "twoColumnBrowseResultsRenderer", "tabs"]))
-            if ValidBool(ObjectUtils.Dig(tab, ["tabRenderer", "selected"]))
-                url = ValidString(ObjectUtils.Dig(tab, ["tabRenderer", "endpoint", "commandMetadata", "webCommandMetadata", "url"]))
+        for each candidate in ValidArray(ObjectUtils.Dig(data, ["contents", "twoColumnBrowseResultsRenderer", "tabs"]))
+            if ValidBool(ObjectUtils.Dig(candidate, ["tabRenderer", "selected"]))
+                url = ValidString(ObjectUtils.Dig(candidate, ["tabRenderer", "endpoint", "commandMetadata", "webCommandMetadata", "url"]))
                 parts = url.Split("?")[0].Split("/")
                 return parts[parts.Count() - 1]
             end if
