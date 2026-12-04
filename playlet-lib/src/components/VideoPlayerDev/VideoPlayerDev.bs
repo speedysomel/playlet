@@ -676,7 +676,8 @@ function WatchedStack() as object
     if not m.global.hasField("watchStack")
         m.global.addField("watchStack", "array", false)
     end if
-    return m.global.watchStack
+    ' an array field that was never written reads as invalid
+    return ValidArray(m.global.watchStack)
 end function
 
 function RememberWatched(content as object) as void
@@ -1055,8 +1056,13 @@ function SyncPlayerDetails() as void
         input = { authorId: authorId, buttonRow: m.buttonRow }
         JobSystem.QueueJob(m.top.jobQueue, Jobs.ChannelAvatarJob, input, JobSystem.CreateCallback())
     end if
-    RememberWatched(content)
-    Update4kBadge()
+    ' nothing here may keep the video from starting
+    try
+        RememberWatched(content)
+        Update4kBadge()
+    catch error
+        LogError("Failed to update player details:", error)
+    end try
     if m.recommended <> invalid and not m.recommendedLoaded
         m.recommendedLoaded = true
         metadata = ValidAssociativeArray(content.metadata)

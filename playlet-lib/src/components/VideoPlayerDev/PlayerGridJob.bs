@@ -8,7 +8,19 @@ import "pkg:/source/utils/Types.bs"
 ' Rows under the player: related videos first, then account recommendations, then shortcuts
 @job("PlayerGridJob")
 function ExecuteJob() as void
-    input = JobGetInput()
+    try
+        BuildRows(JobGetInput())
+    catch error
+        LogError("Failed to build the rows under the player:", error)
+    end try
+    if JobIsCancelled()
+        JobCancel()
+        return
+    end if
+    JobSuccess()
+end function
+
+function BuildRows(input as object) as void
     service = new Invidious.InvidiousService(input.invidious)
     instance = service.GetInstance()
     content = CreateObject("roSGNode", "ContentNode")
@@ -52,7 +64,7 @@ function ExecuteJob() as void
         LogWarn("Failed to load account rows for the player:", error)
     end try
 
-    if shelfRows = 0 and related.getChildCount() > 1
+    if shelfRows = 0 and related.getChildCount() > 1 and related.getChild(1).type = "video"
         row = FeedRows.Create(content, "Você também pode gostar")
         seed = related.getChild(1).videoId
         if FeedRows.Append(row, InnertubeService.GetRelated(seed, JobGetCancellation()), instance, seen) = 0
@@ -63,7 +75,6 @@ function ExecuteJob() as void
     end if
 
     if JobIsCancelled()
-        JobCancel()
         return
     end if
 
@@ -76,5 +87,4 @@ function ExecuteJob() as void
     end for
 
     input.rowList.content = content
-    JobSuccess()
 end function

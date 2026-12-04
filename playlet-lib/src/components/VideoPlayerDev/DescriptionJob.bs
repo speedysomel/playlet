@@ -4,7 +4,11 @@ import "pkg:/source/utils/Types.bs"
 @job("DescriptionJob")
 function ExecuteJob() as void
     input = JobGetInput()
-    result = InnertubeService.GetVideoDescription(input.videoId, JobGetCancellation())
+    try
+        result = InnertubeService.GetVideoDescription(input.videoId, JobGetCancellation())
+    catch error
+        result = { error: ValidString(error.message) }
+    end try
     content = input.player.content
     if content = invalid or content.videoId <> input.videoId
         return
