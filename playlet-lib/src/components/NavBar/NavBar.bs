@@ -17,11 +17,43 @@ end function
 
 function OnNodeReady()
     m.lastItemFocused = m.itemsList.itemFocused
+    AddSwitchAppItem()
     m.itemsList.observeField("focusedChild", FuncName(OnListFirstFocus))
 
     ' NavBar should be resized after the content is changed.
     ' Since we don't expect it change after initial setup, resize on node ready once.
     ResizeNavBar()
+end function
+
+' A first entry that leaves Playlet for the other app of the channel. It has no screen of its own.
+function AddSwitchAppItem() as void
+    content = m.top.content
+    if content = invalid or not m.top.getScene().hasField("switchApp")
+        return
+    end if
+    item = CreateObject("roSGNode", "NavBarItemContent")
+    item.text = "Saimo TV"
+    item.icon = "pkg:/images/icons/swap.png"
+    content.insertChild(item, 0)
+    if m.top.initialFocus > -1
+        m.top.initialFocus = m.top.initialFocus + 1
+    end if
+    m.itemsList.observeField("itemSelected", FuncName(OnSwitchAppSelected))
+end function
+
+function OnSwitchAppSelected() as void
+    item = GetItem(m.itemsList.itemSelected)
+    if item = invalid or item.screen <> ""
+        return
+    end if
+    ' coming back, the menu rests on the screen that was showing
+    previous = GetItem(m.lastItemFocused)
+    if previous <> invalid and previous.screen <> ""
+        m.itemsList.jumpToItem = m.lastItemFocused
+    else if m.top.initialFocus > -1
+        m.itemsList.jumpToItem = m.top.initialFocus
+    end if
+    m.appController@.SwitchApp(invalid)
 end function
 
 function ResizeNavBar() as void
@@ -96,7 +128,7 @@ end function
 function OnItemFocused() as void
     index = m.itemsList.itemFocused
     item = GetItem(index)
-    if item = invalid
+    if item = invalid or item.screen = ""
         return
     end if
 
@@ -123,6 +155,9 @@ function OnKeyEvent(key as string, press as boolean) as boolean
     end if
 
     item = GetItem(m.itemsList.itemFocused)
+    if item <> invalid and item.screen = ""
+        item = GetItem(m.lastItemFocused)
+    end if
     if item = invalid
         return false
     end if

@@ -10,5 +10,6 @@
         <function name="HideRootScreen" />
         <function name="ShowRootScreen" />
         <function name="GetRootScreen" />
+        <function name="SwitchApp" />
     </interface>
 </component>

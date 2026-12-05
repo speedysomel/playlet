@@ -132,10 +132,14 @@ function OnKeyEvent(key as string, press as boolean) as boolean
                 return true
             end if
         end if
+        buttons = [Tr(Locale.Buttons.exit), Tr(Locale.Buttons.Cancel)]
+        if CanSwitchApp()
+            buttons.push("Trocar para o Saimo TV")
+        end if
         dialog = DialogUtils.ShowDialogEx({
             message: Tr(Locale.Dialogs.ExitPlayletQuestion)
             title: Tr(Locale.Buttons.exit)
-            buttons: [Tr(Locale.Buttons.exit), Tr(Locale.Buttons.Cancel)]
+            buttons: buttons
         })
         if dialog <> invalid
             dialog.observeField("buttonSelected", FuncName(OnExitDialog), ["buttonSelected"])
@@ -151,5 +155,20 @@ function OnExitDialog(event as object)
     if buttonIndex = 0 ' Exit
         LogInfo("Exiting app")
         m.top.getScene().exitChannel = true
+    else if buttonIndex = 2
+        SwitchApp(invalid)
     end if
+end function
+
+' Only a channel that bundles another app next to Playlet has the switchApp field on its scene
+function CanSwitchApp() as boolean
+    return m.top.getScene().hasField("switchApp")
+end function
+
+function SwitchApp(_unused as dynamic) as void
+    if not CanSwitchApp()
+        return
+    end if
+    m.top.videoQueue.closePlayer = true
+    m.top.getScene().switchApp = true
 end function
