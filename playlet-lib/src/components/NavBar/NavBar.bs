@@ -53,7 +53,7 @@ function OnSwitchAppSelected() as void
     else if m.top.initialFocus > -1
         m.itemsList.jumpToItem = m.top.initialFocus
     end if
-    m.appController@.SwitchApp(invalid)
+    m.appController@.SwitchApp()
 end function
 
 function ResizeNavBar() as void
