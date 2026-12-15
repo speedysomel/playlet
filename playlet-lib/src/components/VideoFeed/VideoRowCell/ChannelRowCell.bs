@@ -23,6 +23,10 @@ function OnContentSet() as void
             end if
         end if
     end if
+    ' an unknown count arrives as "0 videos"; showing it is worse than showing nothing
+    if subCountText.StartsWith("0 ")
+        subCountText = ""
+    end if
     m.top.subCountText = subCountText
     m.top.channelHandle = content.channelHandle
     m.top.thumbnail = content.thumbnail

@@ -16,6 +16,7 @@ import "pkg:/source/utils/Types.bs"
 ' E.g. Subscriptions, Watch History and Playlists can be empty
 function Init()
     m.pendingLoadJobs = {}
+    m.top.observeField("ownerFound", FuncName(OnOwnerFound))
 end function
 
 function OnNodeReady()
@@ -168,10 +169,8 @@ function GetContextMenuOptionsForItem(rowItem as object) as object
         options.push(ContextMenuUtils.CreateOption("Salvar em Assistir mais tarde", m.top, "AddToWatchLater", [rowItem]))
         options.push(ContextMenuUtils.CreateOption("Remover de Assistir mais tarde", m.top, "RemoveFromWatchLater", [rowItem]))
 
-        authorId = rowItem.authorId
-        if not StringUtils.IsNullOrEmpty(authorId)
-            options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.OpenChannel), m.top, "OpenVideoChannel", [rowItem]))
-        end if
+        ' cards of the TV home carry no channel id; it is looked up when chosen
+        options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.OpenChannel), m.top, "OpenVideoChannel", [rowItem]))
     else if rowItem.type = "playlist"
         options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.PlayPlaylist), m.videoQueue, "FuncPlayPlaylist", [rowItem, 0]))
         options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.QueuePlaylist), m.videoQueue, "FuncAddToQueuePlaylist", [rowItem]))
@@ -200,10 +199,21 @@ function OpenChannel(channel as object)
     ChannelUtils.Open(channel)
 end function
 
+function OnOwnerFound() as void
+    authorId = m.top.ownerFound
+    if StringUtils.IsNullOrEmpty(authorId)
+        return
+    end if
+    channel = InvidiousContent.ToChannelContentNode(invalid, { authorId: authorId })
+    ChannelUtils.Open(channel)
+end function
+
 function OpenVideoChannel(video as object) as void
     authorId = video.authorId
     if StringUtils.IsNullOrEmpty(authorId)
-        LogWarn("Invalid authorId:", authorId)
+        if not StringUtils.IsNullOrEmpty(video.videoId)
+            JobSystem.QueueJob(m.jobQueue, Jobs.VideoOwnerJob, { videoId: video.videoId, rowList: m.top }, JobSystem.CreateCallback())
+        end if
         return
     end if
     channel = InvidiousContent.ToChannelContentNode(invalid, { authorId: authorId })

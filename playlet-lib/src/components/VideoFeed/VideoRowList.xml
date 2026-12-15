@@ -30,6 +30,7 @@
          -->
         <field id="someContentReady" type="bool" alwaysNotify="true" />
         <field id="onError" type="string" alwaysNotify="true" />
+        <field id="ownerFound" type="string" alwaysNotify="true" />
         <function name="OpenPlaylist" />
         <function name="OpenChannel" />
         <function name="OpenVideoChannel" />

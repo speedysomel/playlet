@@ -435,6 +435,20 @@ namespace InnertubeService
         AddChannel(ObjectUtils.Dig(owner, ["navigationEndpoint", "browseEndpoint", "browseId"]), Innertube.ParseText(ObjectUtils.Dig(owner, ["title"])), channels, seen, ObjectUtils.Dig(owner, ["thumbnail", "thumbnails"]))
     end function
 
+    function GetVideoOwnerId(videoId as string, cancellation = invalid as object) as string
+        request = Innertube.CreateNextRequest({ "videoId": videoId })
+        request.Cancellation(cancellation)
+        response = request.Await()
+        if not response.IsSuccess()
+            return ""
+        end if
+        owner = FindKey(response.Json(), "videoownerrenderer", 0)
+        if owner = invalid
+            return ""
+        end if
+        return ValidString(ObjectUtils.Dig(owner, ["navigationEndpoint", "browseEndpoint", "browseId"]))
+    end function
+
     ' The first value stored under a key (given in lowercase) anywhere in a response
     function FindKey(node as object, wanted as string, depth as integer) as object
         if depth > 40

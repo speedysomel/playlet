@@ -18,7 +18,7 @@ namespace ChannelRows
             { tab: "streams", title: "Ao vivo", params: "EgdzdHJlYW1z8gYECgJ6AA%3D%3D" }
             { tab: "playlists", title: "Playlists", params: "EglwbGF5bGlzdHPyBgQKAkIA" }
         ]
-        count = 0
+        count = AddHomeShelves(content, channelId, instance, cancellation)
         for each entry in tabs
             if CancellationUtils.IsCancelled(cancellation)
                 exit for
@@ -53,6 +53,30 @@ namespace ChannelRows
             row.moreToken = ValidString(channel.continuation)
             count += 1
         end for
+        return count
+    end function
+
+    ' The sections the creator arranged on the channel's front page, in their order
+    function AddHomeShelves(content as object, channelId as string, instance as dynamic, cancellation as object) as integer
+        count = 0
+        try
+            result = InnertubeService.GetShelves(channelId, { cancellation: cancellation, maxShelves: 8 })
+            seen = {}
+            for each shelf in ValidArray(result.shelves)
+                if count >= 8
+                    exit for
+                end if
+                row = FeedRows.Create(content, shelf.title)
+                if FeedRows.Append(row, shelf.items, instance, seen) = 0
+                    content.removeChild(row)
+                    continue for
+                end if
+                row.moreToken = ValidString(shelf.more)
+                count += 1
+            end for
+        catch error
+            ' the tabs below still load
+        end try
         return count
     end function
 

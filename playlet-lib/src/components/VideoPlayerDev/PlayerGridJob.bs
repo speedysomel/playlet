@@ -27,6 +27,26 @@ function BuildRows(input as object) as void
     seen = {}
     seen[input.videoId] = true
 
+    ' the videos queued after this one (the rest of a playlist) come first
+    if input.queue <> invalid
+        upcoming = []
+        count = input.queue.getChildCount()
+        for index = input.queueIndex + 1 to count - 1
+            queued = input.queue.getChild(index)
+            if queued <> invalid and ValidString(queued.videoId) <> "" and not seen.DoesExist(queued.videoId)
+                seen[queued.videoId] = true
+                upcoming.push(queued.clone(false))
+            end if
+            if upcoming.Count() >= 50
+                exit for
+            end if
+        end for
+        if upcoming.Count() > 0
+            queueRow = FeedRows.Create(content, "A seguir na playlist")
+            queueRow.appendChildren(upcoming)
+        end if
+    end if
+
     related = FeedRows.Create(content, "Relacionados a este vídeo")
     try
         FeedRows.Append(related, InnertubeService.GetRelated(input.videoId, JobGetCancellation()), instance, seen)

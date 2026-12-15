@@ -1747,11 +1747,21 @@ namespace Innertube
             end for
         end if
 
+        channelName = ParseText(ObjectUtils.Dig(nodeData, ["metadata", "tileMetadataRenderer", "title"]))
+        details = []
+        for each renderedLine in renderedLines
+            lineText = ValidString(renderedLine)
+            if lineText <> "" and lineText <> channelName and not lineText.StartsWith("0 ")
+                details.Push(lineText)
+            end if
+        end for
+
         channel = {
             "type": "channel"
             "authorId": channelId
-            "author": ParseText(ObjectUtils.Dig(nodeData, ["metadata", "tileMetadataRenderer", "title"]))
+            "author": channelName
             "authorThumbnails": ObjectUtils.Dig(nodeData, ["header", "tileHeaderRenderer", "thumbnail", "thumbnails"])
+            "authorSubTitle": details.Join(" • ")
             "lines": renderedLines
         }
 

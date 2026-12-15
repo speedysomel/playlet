@@ -646,18 +646,57 @@ function ShowDescription() as void
     m.autoHide.control = "stop"
     m.settingsPage = "description"
     m.settingsTitle.text = "Descrição"
-    m.settingsList.visible = false
-    m.descriptionText.visible = true
+    m.settingsEntries = []
+    m.descriptionText.visible = false
+    m.settingsList.visible = true
     text = ValidString(content.videoDescription)
     if text = ""
-        m.descriptionText.text = "Carregando descrição..."
-        input = { videoId: content.videoId, player: m.top, textNode: m.descriptionText }
+        FillDescriptionList("Carregando descrição...")
+        if not content.hasField("videoDescription")
+            content.addField("videoDescription", "string", false)
+        end if
+        content.observeFieldScoped("videoDescription", FuncName(OnDescriptionLoaded))
+        input = { videoId: content.videoId, content: content }
         JobSystem.QueueJob(m.top.jobQueue, Jobs.DescriptionJob, input, JobSystem.CreateCallback())
     else
-        m.descriptionText.text = text
+        FillDescriptionList(text)
     end if
     m.settingsPanel.visible = true
-    NodeSetFocus(m.descriptionText, true)
+    NodeSetFocus(m.settingsList, true)
+end function
+
+function OnDescriptionLoaded() as void
+    content = m.top.content
+    if content = invalid
+        return
+    end if
+    content.unobserveFieldScoped("videoDescription")
+    if m.settingsPage = "description"
+        FillDescriptionList(ValidString(content.videoDescription))
+    end if
+end function
+
+' The description as plain rows of the list, which scrolls with up and down
+function FillDescriptionList(text as string) as void
+    list = CreateObject("roSGNode", "ContentNode")
+    for each paragraph in text.Replace(Chr(13), "").Split(Chr(10))
+        words = paragraph.Split(" ")
+        line = ""
+        for each word in words
+            if line.Len() + word.Len() + 1 > 32 and line <> ""
+                list.createChild("ContentNode").title = line
+                line = word
+            else if line = ""
+                line = word
+            else
+                line = line + " " + word
+            end if
+        end for
+        list.createChild("ContentNode").title = line
+    end for
+    m.settingsList.content = list
+    m.settingsList.jumpToItem = 0
+    m.settingsList.itemSelected = -1
 end function
 
 function ToggleSaved() as void
@@ -903,6 +942,8 @@ function ShowSettingsPage(page as string) as void
     m.settingsList.visible = true
     m.descriptionText.visible = false
     m.settingsList.jumpToItem = 0
+    ' the list only notifies when the index changes: forget the last choice so it can be chosen again
+    m.settingsList.itemSelected = -1
 end function
 
 function ShowPlayerSettings() as void
@@ -921,6 +962,7 @@ function CloseSettings() as void
     end if
     m.settingsPage = ""
     m.settingsPanel.visible = false
+    m.settingsList.itemSelected = -1
     NodeSetFocus(m.settingsList, false)
     NodeSetFocus(m.descriptionText, false)
     NodeSetFocus(m.top, true)
@@ -931,7 +973,11 @@ function OnSettingsSelected() as void
     if m.settingsPage = ""
         return
     end if
-    entry = m.settingsEntries[m.settingsList.itemSelected]
+    selected = m.settingsList.itemSelected
+    if selected < 0 or selected >= m.settingsEntries.Count()
+        return
+    end if
+    entry = m.settingsEntries[selected]
     if entry = invalid
         return
     end if
@@ -1093,6 +1139,8 @@ function SyncPlayerDetails() as void
             profile: m.top.profilesService.currentProfile
             invidious: m.top.invidious
             rowList: m.recommended
+            queue: m.videoQueue.content
+            queueIndex: m.videoQueue.index
         }
         m.gridJob = JobSystem.CreateCallback()
         JobSystem.QueueJob(m.top.jobQueue, Jobs.PlayerGridJob, input, m.gridJob)

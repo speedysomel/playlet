@@ -1,0 +1,17 @@
+import "pkg:/components/Services/Innertube/InnertubeService.bs"
+import "pkg:/source/utils/Types.bs"
+
+' Finds the channel that uploaded a video, for cards that arrive without it
+@job("VideoOwnerJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+    try
+        authorId = InnertubeService.GetVideoOwnerId(input.videoId, JobGetCancellation())
+        if authorId <> "" and not JobIsCancelled()
+            input.rowList.ownerFound = authorId
+        end if
+    catch error
+        ' nothing to open
+    end try
+    JobSuccess()
+end function

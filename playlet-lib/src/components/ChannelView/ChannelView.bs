@@ -93,6 +93,8 @@ function OnContentSet() as void
     if (authorId <> m.authorId or author <> m.author) and IsArray(content.tabs)
         m.authorId = authorId
         m.author = author
+        ' the creator's own sections, then the tabs, as on the channel page
+        m.rowList.shelfBrowseId = "channel:" + authorId
         m.rowList.feeds = CreateChannelFeeds(m.authorId, author, content.tabs, content.tabsParams, content.tabsTitles)
     end if
 end function

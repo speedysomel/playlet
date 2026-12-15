@@ -4,22 +4,19 @@ import "pkg:/source/utils/Types.bs"
 @job("DescriptionJob")
 function ExecuteJob() as void
     input = JobGetInput()
+    text = ""
     try
-        result = InnertubeService.GetVideoDescription(input.videoId, JobGetCancellation())
+        result = InnertubeService.GetVideoDescription(input.content.videoId, JobGetCancellation())
+        if result.error <> invalid
+            text = "Não foi possível buscar a descrição: " + ValidString(result.error)
+        else
+            text = ValidString(result.text)
+        end if
     catch error
-        result = { error: ValidString(error.message) }
+        text = "Não foi possível buscar a descrição: " + ValidString(error.message)
     end try
-    content = input.player.content
-    if content = invalid or content.videoId <> input.videoId
-        return
-    end if
-    text = ValidString(result.text)
-    if result.error <> invalid
-        text = "Não foi possível buscar a descrição: " + ValidString(result.error)
-    else if text = ""
+    if text = ""
         text = "O canal não escreveu descrição neste vídeo."
-    else
-        content.update({ videoDescription: text }, true)
     end if
-    input.textNode.text = text
+    input.content.update({ videoDescription: text }, true)
 end function
