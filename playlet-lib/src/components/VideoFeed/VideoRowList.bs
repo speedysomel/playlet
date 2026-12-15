@@ -212,7 +212,7 @@ function OpenVideoChannel(video as object) as void
     authorId = video.authorId
     if StringUtils.IsNullOrEmpty(authorId)
         if not StringUtils.IsNullOrEmpty(video.videoId)
-            JobSystem.QueueJob(m.jobQueue, Jobs.VideoOwnerJob, { videoId: video.videoId, rowList: m.top }, JobSystem.CreateCallback())
+            JobSystem.QueueJob(m.jobQueue, Jobs.DescriptionJob, { videoId: video.videoId, rowList: m.top }, JobSystem.CreateCallback())
         end if
         return
     end if

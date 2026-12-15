@@ -4,6 +4,19 @@ import "pkg:/source/utils/Types.bs"
 @job("DescriptionJob")
 function ExecuteJob() as void
     input = JobGetInput()
+    ' also used to look up the channel behind a video card
+    if input.rowList <> invalid
+        try
+            authorId = InnertubeService.GetVideoOwnerId(input.videoId, JobGetCancellation())
+            if authorId <> "" and not JobIsCancelled()
+                input.rowList.ownerFound = authorId
+            end if
+        catch error
+            ' nothing to open
+        end try
+        JobSuccess()
+        return
+    end if
     text = ""
     try
         result = InnertubeService.GetVideoDescription(input.content.videoId, JobGetCancellation())
