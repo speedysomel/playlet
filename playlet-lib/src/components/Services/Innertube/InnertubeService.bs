@@ -435,6 +435,92 @@ namespace InnertubeService
         AddChannel(ObjectUtils.Dig(owner, ["navigationEndpoint", "browseEndpoint", "browseId"]), Innertube.ParseText(ObjectUtils.Dig(owner, ["title"])), channels, seen, ObjectUtils.Dig(owner, ["thumbnail", "thumbnails"]))
     end function
 
+    ' The first page of comments of a video: { total, comments: [{ author, time, likes, text }] } or { error }
+    function GetComments(videoId as string, cancellation = invalid as object) as object
+        request = Innertube.CreateNextRequest({ "videoId": videoId })
+        request.Cancellation(cancellation)
+        response = request.Await()
+        if not response.IsSuccess()
+            return { error: response.ErrorMessage() }
+        end if
+        token = FindCommentsToken(response.Json(), 0)
+        if token = ""
+            return { error: "Comentários desativados ou indisponíveis neste vídeo" }
+        end if
+        commentsRequest = Innertube.CreateNextRequest({ "continuation": token })
+        commentsRequest.Cancellation(cancellation)
+        commentsResponse = commentsRequest.Await()
+        if not commentsResponse.IsSuccess()
+            return { error: commentsResponse.ErrorMessage() }
+        end if
+        result = { total: "", comments: [] }
+        CollectComments(commentsResponse.Json(), result, 0)
+        return result
+    end function
+
+    function FindCommentsToken(node as object, depth as integer) as string
+        if depth > 40
+            return ""
+        end if
+        if IsArray(node)
+            for each child in node
+                token = FindCommentsToken(child, depth + 1)
+                if token <> ""
+                    return token
+                end if
+            end for
+        else if IsAssociativeArray(node)
+            if ValidString(node["sectionIdentifier"]) = "comment-item-section" or ValidString(node["targetId"]) = "engagement-panel-comments-section"
+                token = ValidString(FindKey(node, "token", 0))
+                if token <> ""
+                    return token
+                end if
+            end if
+            for each key in node
+                token = FindCommentsToken(node[key], depth + 1)
+                if token <> ""
+                    return token
+                end if
+            end for
+        end if
+        return ""
+    end function
+
+    function CollectComments(node as object, result as object, depth as integer) as void
+        if depth > 40 or result.comments.Count() >= 25
+            return
+        end if
+        if IsArray(node)
+            for each child in node
+                CollectComments(child, result, depth + 1)
+            end for
+        else if IsAssociativeArray(node)
+            for each key in node
+                name = LCase(key)
+                value = node[key]
+                if name = "commententitypayload" and IsAssociativeArray(value)
+                    result.comments.Push({
+                        author: ValidString(ObjectUtils.Dig(value, ["author", "displayName"]))
+                        time: ValidString(ObjectUtils.Dig(value, ["properties", "publishedTime"]))
+                        likes: ValidString(ObjectUtils.Dig(value, ["toolbar", "likeCountNotliked"]))
+                        text: ValidString(ObjectUtils.Dig(value, ["properties", "content", "content"]))
+                    })
+                else if name = "commentrenderer" and IsAssociativeArray(value)
+                    result.comments.Push({
+                        author: Innertube.ParseText(value["authorText"])
+                        time: Innertube.ParseText(value["publishedTimeText"])
+                        likes: Innertube.ParseText(value["voteCount"])
+                        text: Innertube.ParseText(value["contentText"])
+                    })
+                else if name = "commentsheaderrenderer" and IsAssociativeArray(value)
+                    result.total = Innertube.ParseText(value["countText"])
+                else
+                    CollectComments(value, result, depth + 1)
+                end if
+            end for
+        end if
+    end function
+
     function GetVideoOwnerId(videoId as string, cancellation = invalid as object) as string
         request = Innertube.CreateNextRequest({ "videoId": videoId })
         request.Cancellation(cancellation)

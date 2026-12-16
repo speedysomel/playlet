@@ -23,23 +23,52 @@ namespace HighResFormats
         return ValidInt(format["height"])
     end function
 
-    ' { formats: parsed formats above 1080p, status: why there are none }
+    ' HDR10 (PQ) or HLG, in a format from the player response or one already parsed
+    function IsHdrFormat(format as object) as boolean
+        label = ValidString(format["qualityLabel"])
+        if label.InStr("HDR") >= 0
+            return true
+        end if
+        if IsAssociativeArray(format["colorInfo"])
+            transfer = ValidString(format["colorInfo"]["transferCharacteristics"])
+            if transfer.InStr("2084") >= 0 or transfer.InStr("B67") >= 0
+                return true
+            end if
+        end if
+        return false
+    end function
+
+    ' { formats: parsed formats above 1080p and HDR ones, status: why there are none }
     function Find(videoId as string, metadata as object, options as object) as object
         tallest = 0
+        has4kAv1 = false
+        anyHdr = false
+        hdrAv1 = false
         for each format in ValidArray(metadata.adaptiveFormats)
             mimeType = ValidString(format.type)
             if mimeType.StartsWith("video")
                 height = FormatHeight(format)
-                if mimeType.StartsWith("video/mp4") and mimeType.InStr("av01") >= 0 and height >= 2160
-                    return { formats: [], status: "" }
+                isAv1 = mimeType.StartsWith("video/mp4") and mimeType.InStr("av01") >= 0
+                if isAv1 and height >= 2160
+                    has4kAv1 = true
+                end if
+                if IsHdrFormat(format)
+                    anyHdr = true
+                    if isAv1
+                        hdrAv1 = true
+                    end if
                 end if
                 if height > tallest
                     tallest = height
                 end if
             end if
         end for
+        ' the main request often lists HDR only as VP9/webm, which this player cannot use
+        if has4kAv1 and (hdrAv1 or not anyHdr)
+            return { formats: [], status: "" }
+        end if
         ' a video listed only up to 720p was not uploaded in 4K
-        if tallest < 1080
+        if tallest < 1080 and not anyHdr
             return { formats: [], status: "4K: YouTube listou só até " + tallest.ToStr() + "p" }
         end if
 
@@ -144,7 +173,7 @@ namespace HighResFormats
                 tallest = height
             end if
             hasAddress = ValidString(format["url"]) <> "" or ValidString(format["signatureCipher"]) <> "" or ValidString(format["cipher"]) <> ""
-            if height > 1080 and hasAddress and mimeType.StartsWith("video/mp4") and mimeType.InStr("av01") >= 0 and format["indexRange"] <> invalid and format["initRange"] <> invalid
+            if (height > 1080 or IsHdrFormat(format)) and hasAddress and mimeType.StartsWith("video/mp4") and mimeType.InStr("av01") >= 0 and format["indexRange"] <> invalid and format["initRange"] <> invalid
                 wanted.push(format)
             end if
         end for

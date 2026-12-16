@@ -32,7 +32,7 @@
     </interface>
     <children>
         <!-- Positions are fixed; focus order is set in ButtonRow.bs. -->
-        <Poster uri="pkg:/images/icons/player/pill-198.png" translation="[900,473]" width="198" height="54" blendColor="0xFFFFFF22" />
+        <Poster uri="pkg:/images/icons/player/pill-198.png" translation="[852,473]" width="246" height="54" blendColor="0xFFFFFF22" />
         <Poster uri="pkg:/images/icons/player/pill-102.png" translation="[1110,473]" width="102" height="54" blendColor="0xFFFFFF22" />
         <Group translation="[68,479]">
             <VideoPlayerButton id="ChannelButton" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/player/channel.png" />
@@ -55,11 +55,14 @@
         <Group translation="[608,468]">
             <VideoPlayerButton id="PlayPauseButton" size="64" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/player/play.png" iconUri2="pkg:/images/icons/player/pause.png" />
         </Group>
-        <Group translation="[906,479]">
+        <Group translation="[858,479]">
             <VideoPlayerButton id="LikeButton" backgroundColor="0x00000000" iconUri="pkg:/images/icons/player/like.png" iconUri2="pkg:/images/icons/player/liked.png" />
         </Group>
-        <Group translation="[954,479]">
+        <Group translation="[906,479]">
             <VideoPlayerButton id="DislikeButton" backgroundColor="0x00000000" iconUri="pkg:/images/icons/player/dislike.png" iconUri2="pkg:/images/icons/player/disliked.png" />
+        </Group>
+        <Group translation="[954,479]">
+            <VideoPlayerButton id="CommentsButton" backgroundColor="0x00000000" iconUri="pkg:/images/icons/player/comments.png" />
         </Group>
         <Group translation="[1002,479]">
             <VideoPlayerButton id="SaveButton" backgroundColor="0x00000000" iconUri="pkg:/images/icons/player/save.png" iconUri2="pkg:/images/icons/player/saved.png" />

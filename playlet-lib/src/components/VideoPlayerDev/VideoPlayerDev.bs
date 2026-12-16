@@ -623,6 +623,8 @@ function ActivateButton(index as integer) as void
         ShowDescription()
     else if index = PlayerCoordinatorLogic.PlayerButton.Like
         ToggleRating("like")
+    else if index = PlayerCoordinatorLogic.PlayerButton.Comments
+        ShowComments()
     else if index = PlayerCoordinatorLogic.PlayerButton.Dislike
         ToggleRating("dislike")
     else if index = PlayerCoordinatorLogic.PlayerButton.Subscribe
@@ -697,6 +699,48 @@ function FillDescriptionList(text as string) as void
     m.settingsList.content = list
     m.settingsList.jumpToItem = 0
     m.settingsList.itemSelected = -1
+end function
+
+function ShowComments() as void
+    content = m.top.content
+    if content = invalid or m.settingsPanel = invalid
+        return
+    end if
+    CloseSettings()
+    m.autoHide.control = "stop"
+    m.settingsPage = "description"
+    m.settingsTitle.text = "Comentários"
+    m.settingsEntries = []
+    m.descriptionText.visible = false
+    m.settingsList.visible = true
+    text = ""
+    if content.hasField("videoComments")
+        text = ValidString(content.videoComments)
+    end if
+    if text = ""
+        FillDescriptionList("Carregando comentários...")
+        if not content.hasField("videoComments")
+            content.addField("videoComments", "string", false)
+        end if
+        content.observeFieldScoped("videoComments", FuncName(OnCommentsLoaded))
+        input = { videoId: content.videoId, content: content, comments: true }
+        JobSystem.QueueJob(m.top.jobQueue, Jobs.DescriptionJob, input, JobSystem.CreateCallback())
+    else
+        FillDescriptionList(text)
+    end if
+    m.settingsPanel.visible = true
+    NodeSetFocus(m.settingsList, true)
+end function
+
+function OnCommentsLoaded() as void
+    content = m.top.content
+    if content = invalid
+        return
+    end if
+    content.unobserveFieldScoped("videoComments")
+    if m.settingsPage = "description" and m.settingsTitle.text = "Comentários"
+        FillDescriptionList(ValidString(content.videoComments))
+    end if
 end function
 
 function ToggleSaved() as void

@@ -219,10 +219,25 @@ function AddHighResFormats(metadata as object, videoId as string, preferredQuali
         metadata.highResStatus = result.status
         metadata.extraFormats = result.formats
         quality = ValidString(preferredQuality)
-        if result.formats.Count() > 0 and (quality.InStr("2160p") >= 0 or quality.InStr("1440p") >= 0)
+        hasHdr = false
+        for each extra in result.formats
+            if HighResFormats.IsHdrFormat(extra)
+                hasHdr = true
+            end if
+        end for
+        ' HDR streams join at every quality; the taller ones only when asked for
+        if result.formats.Count() > 0 and (hasHdr or quality.InStr("2160p") >= 0 or quality.InStr("1440p") >= 0)
+            known = {}
             formats = []
-            formats.Append(metadata.adaptiveFormats)
-            formats.Append(result.formats)
+            for each existing in ValidArray(metadata.adaptiveFormats)
+                known[ValidString(existing.itag)] = true
+                formats.Push(existing)
+            end for
+            for each extra in result.formats
+                if not known.DoesExist(ValidString(extra.itag))
+                    formats.Push(extra)
+                end if
+            end for
             metadata.adaptiveFormats = formats
         end if
     catch error

@@ -353,7 +353,23 @@ class DashManifest
             end if
         end for
 
-        return { audio: audioGroups, video: videoGroups }
+        ' HDR sets first: the player starts with the first set it can play
+        hdrGroups = []
+        sdrGroups = []
+        for each group in videoGroups
+            transfer = ""
+            if IsAssociativeArray(group[0].colorInfo)
+                transfer = ValidString(group[0].colorInfo.transferCharacteristics)
+            end if
+            if transfer.InStr("2084") >= 0 or transfer.InStr("B67") >= 0
+                hdrGroups.Push(group)
+            else
+                sdrGroups.Push(group)
+            end if
+        end for
+        hdrGroups.Append(sdrGroups)
+
+        return { audio: audioGroups, video: hdrGroups }
     end function
 
     function FilterVideoGroups(videoGroups as object, qualityFilter as object) as object

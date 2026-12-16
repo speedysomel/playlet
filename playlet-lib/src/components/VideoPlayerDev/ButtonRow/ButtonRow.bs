@@ -12,6 +12,7 @@ function Init()
         m.top.findNode("NextButton")
         m.top.findNode("LikeButton")
         m.top.findNode("DislikeButton")
+        m.top.findNode("CommentsButton")
         m.top.findNode("SaveButton")
         m.top.findNode("MinimizeButton")
         m.top.findNode("CaptionsButton")
@@ -44,7 +45,7 @@ function Repaint() as void
     m.buttons[4].toggleState = not m.top.playing
     m.buttons[6].toggleState = not m.top.liked
     m.buttons[7].toggleState = not m.top.disliked
-    m.buttons[8].toggleState = not m.top.saved
+    m.buttons[9].toggleState = not m.top.saved
 
     for i = 0 to m.buttons.Count() - 1
         m.buttons[i].focused = m.top.rowFocused and i = m.top.focusedIndex
