@@ -486,6 +486,17 @@ namespace InnertubeService
         return ""
     end function
 
+    function CommentAvatar(sources as dynamic) as string
+        if IsArray(sources) and sources.Count() > 0 and IsAssociativeArray(sources[0])
+            url = ValidString(sources[0].url)
+            if url.StartsWith("//")
+                url = "https:" + url
+            end if
+            return url
+        end if
+        return ""
+    end function
+
     function CollectComments(node as dynamic, result as object, depth as integer) as void
         if depth > 40 or result.comments.Count() >= 25
             return
@@ -504,6 +515,8 @@ namespace InnertubeService
                         time: ValidString(ObjectUtils.Dig(value, ["properties", "publishedTime"]))
                         likes: ValidString(ObjectUtils.Dig(value, ["toolbar", "likeCountNotliked"]))
                         text: ValidString(ObjectUtils.Dig(value, ["properties", "content", "content"]))
+                        replies: ValidString(ObjectUtils.Dig(value, ["toolbar", "replyCount"]))
+                        avatar: CommentAvatar(ObjectUtils.Dig(value, ["avatar", "image", "sources"]))
                     })
                 else if name = "commentrenderer" and IsAssociativeArray(value)
                     result.comments.Push({
@@ -511,6 +524,8 @@ namespace InnertubeService
                         time: Innertube.ParseText(value["publishedTimeText"])
                         likes: Innertube.ParseText(value["voteCount"])
                         text: Innertube.ParseText(value["contentText"])
+                        replies: ValidString(value["replyCount"])
+                        avatar: CommentAvatar(ObjectUtils.Dig(value, ["authorThumbnail", "thumbnails"]))
                     })
                 else if name = "commentsheaderrenderer" and IsAssociativeArray(value)
                     result.total = Innertube.ParseText(value["countText"])

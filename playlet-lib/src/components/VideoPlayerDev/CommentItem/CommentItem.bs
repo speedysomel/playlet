@@ -1,0 +1,52 @@
+import "pkg:/source/utils/Types.bs"
+
+function Init()
+    m.bg = m.top.findNode("bg")
+    m.avatar = m.top.findNode("avatar")
+    m.author = m.top.findNode("author")
+    m.text = m.top.findNode("text")
+    m.likeIcon = m.top.findNode("likeIcon")
+    m.likes = m.top.findNode("likes")
+    m.replyIcon = m.top.findNode("replyIcon")
+    m.replies = m.top.findNode("replies")
+end function
+
+function OnContent() as void
+    content = m.top.itemContent
+    if content = invalid
+        return
+    end if
+    m.author.text = ValidString(content.title)
+    m.text.text = ValidString(content.description)
+    likes = ValidString(content.shortDescriptionLine1)
+    replies = ValidString(content.shortDescriptionLine2)
+    m.likes.text = likes
+    m.likeIcon.visible = likes <> ""
+    m.replies.text = replies
+    m.replyIcon.visible = replies <> ""
+    avatar = ValidString(content.hdPosterUrl)
+    m.avatar.uri = avatar
+    m.avatar.visible = avatar <> ""
+    OnFocus()
+end function
+
+' the card in focus turns light, as in the YouTube app
+function OnFocus() as void
+    if m.top.itemHasFocus
+        m.bg.color = "#EBEBEBFF"
+        m.author.color = "#4D4D4DFF"
+        m.text.color = "#262626FF"
+        m.likes.color = "#4D4D4DFF"
+        m.replies.color = "#4D4D4DFF"
+        m.likeIcon.blendColor = "#4D4D4DFF"
+        m.replyIcon.blendColor = "#4D4D4DFF"
+    else
+        m.bg.color = "#2E2E2EFF"
+        m.author.color = "#BDBDBDFF"
+        m.text.color = "#EBEBEBFF"
+        m.likes.color = "#BDBDBDFF"
+        m.replies.color = "#BDBDBDFF"
+        m.likeIcon.blendColor = "#BDBDBDFF"
+        m.replyIcon.blendColor = "#BDBDBDFF"
+    end if
+end function

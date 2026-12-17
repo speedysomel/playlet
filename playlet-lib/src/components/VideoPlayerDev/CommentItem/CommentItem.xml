@@ -1,0 +1,19 @@
+<component name="CommentItem" extends="Group">
+    <!-- one comment card of the comments list: avatar, author and time, the text, likes and replies -->
+    <interface>
+        <field id="itemContent" type="node" onChange="OnContent" />
+        <field id="itemHasFocus" type="boolean" onChange="OnFocus" />
+        <field id="width" type="float" />
+        <field id="height" type="float" />
+    </interface>
+    <children>
+        <Rectangle id="bg" width="540" height="124" color="0x2E2E2EFF" />
+        <Poster id="avatar" translation="[14,12]" width="32" height="32" loadWidth="64" loadHeight="64" visible="false" />
+        <Label id="author" translation="[56,12]" width="470" height="32" color="0xBDBDBDFF" font="font:SmallestSystemFont" vertAlign="center" />
+        <Label id="text" translation="[16,50]" width="508" height="46" wrap="true" maxLines="2" lineSpacing="0" color="0xEBEBEBFF" font="font:SmallestSystemFont" />
+        <Poster id="likeIcon" uri="pkg:/images/icons/player/like.png" translation="[16,98]" width="20" height="20" blendColor="0xBDBDBDFF" visible="false" />
+        <Label id="likes" translation="[42,96]" width="90" height="24" color="0xBDBDBDFF" font="font:SmallestSystemFont" vertAlign="center" />
+        <Poster id="replyIcon" uri="pkg:/images/icons/player/comments.png" translation="[140,98]" width="20" height="20" blendColor="0xBDBDBDFF" visible="false" />
+        <Label id="replies" translation="[166,96]" width="90" height="24" color="0xBDBDBDFF" font="font:SmallestSystemFont" vertAlign="center" />
+    </children>
+</component>

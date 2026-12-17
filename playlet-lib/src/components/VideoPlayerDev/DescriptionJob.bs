@@ -18,38 +18,18 @@ function ExecuteJob() as void
         return
     end if
     if ValidBool(input.comments)
-        text = ""
+        outcome = { error: "Não foi possível carregar os comentários" }
         try
             found = InnertubeService.GetComments(input.videoId, JobGetCancellation())
             if found.error <> invalid
-                text = "Não foi possível carregar os comentários: " + ValidString(found.error)
+                outcome = { error: "Não foi possível carregar os comentários: " + ValidString(found.error) }
             else
-                lines = []
-                if ValidString(found.total) <> ""
-                    lines.Push(found.total + " comentários")
-                    lines.Push("")
-                end if
-                for each comment in found.comments
-                    header = comment.author
-                    if comment.time <> ""
-                        header += " • " + comment.time
-                    end if
-                    if comment.likes <> ""
-                        header += " • Curtidas: " + comment.likes
-                    end if
-                    lines.Push(header)
-                    lines.Push(comment.text)
-                    lines.Push("")
-                end for
-                text = lines.Join(Chr(10))
+                outcome = found
             end if
         catch error
-            text = "Não foi possível carregar os comentários: " + ValidString(error.message)
+            outcome = { error: "Não foi possível carregar os comentários: " + ValidString(error.message) }
         end try
-        if text = ""
-            text = "Nenhum comentário neste vídeo."
-        end if
-        input.content.update({ videoComments: text }, true)
+        input.content.update({ videoComments: FormatJson(outcome) }, true)
         return
     end if
     text = ""

@@ -83,6 +83,14 @@ function Initialize()
     m.settingsPanel = m.top.findNode("settingsPanel")
     m.settingsTitle = m.top.findNode("settingsTitle")
     m.settingsList = m.top.findNode("settingsList")
+    m.commentsPanel = m.top.findNode("commentsPanel")
+    m.commentsTitle = m.top.findNode("commentsTitle")
+    m.commentsList = m.top.findNode("commentsList")
+    m.commentsOpen = false
+    m.animTimer = CreateObject("roSGNode", "Timer")
+    m.animTimer.duration = 0.03
+    m.animTimer.repeat = true
+    m.animTimer.observeField("fire", FuncName(OnVideoAnimTick))
     m.descriptionText = m.top.findNode("descriptionText")
     m.badge4k = m.top.findNode("badge4k")
     m.armedTimerId = TransportController.Timer.None ' which module timer the single transportTimer holds
@@ -472,7 +480,7 @@ function OnKeyEvent(key as string, press as boolean) as boolean
     ' the open settings panel takes every key the list did not use
     if m.settingsPage <> ""
         if press and (key = RemoteKeys.Back or key = RemoteKeys.Left)
-            if m.settingsPage = "main" or m.settingsPage = "description"
+            if m.settingsPage = "main" or m.settingsPage = "description" or m.settingsPage = "comments"
                 CloseSettings()
             else
                 ShowSettingsPage("main")
@@ -826,22 +834,21 @@ end function
 
 function ShowComments() as void
     content = m.top.content
-    if content = invalid or m.settingsPanel = invalid
+    if content = invalid or m.commentsPanel = invalid
         return
     end if
     CloseSettings()
     m.autoHide.control = "stop"
-    m.settingsPage = "description"
-    m.settingsTitle.text = "Comentários"
-    m.settingsEntries = []
-    m.descriptionText.visible = false
-    m.settingsList.visible = true
-    text = ""
+    HideChromeNow()
+    m.settingsPage = "comments"
+    m.commentsOpen = true
+    m.commentsTitle.text = "Comentários"
+    json = ""
     if m.textCache <> invalid
-        text = ValidString(m.textCache["c" + content.videoId])
+        json = ValidString(m.textCache["c" + content.videoId])
     end if
-    if text = ""
-        FillDescriptionList("Carregando comentários...")
+    if json = ""
+        FillComments(invalid, "Carregando comentários...")
         m.commentsHolder = CreateObject("roSGNode", "ContentNode")
         m.commentsHolder.addField("videoComments", "string", false)
         m.commentsHolder.observeFieldScoped("videoComments", FuncName(OnCommentsLoaded))
@@ -849,23 +856,91 @@ function ShowComments() as void
         input = { videoId: content.videoId, content: m.commentsHolder, comments: true }
         JobSystem.QueueJob(m.top.jobQueue, Jobs.DescriptionJob, input, JobSystem.CreateCallback())
     else
-        FillDescriptionList(text)
+        FillComments(StringUtils.ParseJsonSafe(json), "")
     end if
-    m.settingsPanel.visible = true
-    NodeSetFocus(m.settingsList, true)
+    m.commentsPanel.visible = true
+    NodeSetFocus(m.commentsList, true)
+    AnimateVideo(true)
 end function
 
 function OnCommentsLoaded() as void
     if m.commentsHolder = invalid
         return
     end if
-    text = ValidString(m.commentsHolder.videoComments)
+    json = ValidString(m.commentsHolder.videoComments)
     if m.textCache = invalid
         m.textCache = {}
     end if
-    m.textCache["c" + m.commentsVideoId] = text
-    if m.settingsPage = "description" and m.settingsTitle.text = "Comentários"
-        FillDescriptionList(text)
+    m.textCache["c" + m.commentsVideoId] = json
+    if m.commentsOpen
+        FillComments(StringUtils.ParseJsonSafe(json), "")
+    end if
+end function
+
+' The comment cards: result = { total, comments: [{ author, time, likes, replies, text, avatar }] } or { error }
+function FillComments(result as dynamic, message as string) as void
+    list = CreateObject("roSGNode", "ContentNode")
+    if IsAssociativeArray(result) and IsArray(result.comments) and result.comments.Count() > 0
+        if ValidString(result.total) <> ""
+            m.commentsTitle.text = "Comentários " + result.total
+        end if
+        for each comment in result.comments
+            header = ValidString(comment.author)
+            if ValidString(comment.time) <> ""
+                header += " • " + comment.time
+            end if
+            item = list.createChild("ContentNode")
+            item.update({
+                title: header
+                description: ValidString(comment.text)
+                shortDescriptionLine1: ValidString(comment.likes)
+                shortDescriptionLine2: ValidString(comment.replies)
+                hdPosterUrl: ValidString(comment.avatar)
+            }, true)
+        end for
+    else
+        if message = "" and IsAssociativeArray(result)
+            message = ValidString(result.error)
+        end if
+        if message = ""
+            message = "Nenhum comentário neste vídeo."
+        end if
+        item = list.createChild("ContentNode")
+        item.update({ description: message }, true)
+    end if
+    m.commentsList.content = list
+    m.commentsList.jumpToItem = 0
+end function
+
+' The video moves aside (shrink = true) or back to its place, in a few steps
+function AnimateVideo(shrink as boolean) as void
+    full = m.top.maxRect
+    if shrink
+        m.animTo = { x: 40, y: 165, w: 576, h: 324 }
+    else
+        m.animTo = { x: full.x, y: full.y, w: full.width, h: full.height }
+    end if
+    m.animFrom = { x: m.top.translation[0], y: m.top.translation[1], w: m.top.width, h: m.top.height }
+    m.animStep = 0
+    m.animTimer.control = "start"
+end function
+
+function OnVideoAnimTick() as void
+    m.animStep += 1
+    t = m.animStep / 8.0
+    if t > 1
+        t = 1
+    end if
+    eased = 1 - (1 - t) * (1 - t)
+    x = m.animFrom.x + (m.animTo.x - m.animFrom.x) * eased
+    y = m.animFrom.y + (m.animTo.y - m.animFrom.y) * eased
+    m.top.width = m.animFrom.w + (m.animTo.w - m.animFrom.w) * eased
+    m.top.height = m.animFrom.h + (m.animTo.h - m.animFrom.h) * eased
+    m.top.translation = [x, y]
+    ' the panel is a child of the video: keep it where the screen wants it
+    m.commentsPanel.translation = [680 - x, 0 - y]
+    if t >= 1
+        m.animTimer.control = "stop"
     end if
 end function
 
@@ -1129,6 +1204,12 @@ end function
 function CloseSettings() as void
     if m.settingsPage = ""
         return
+    end if
+    if m.commentsOpen
+        m.commentsOpen = false
+        m.commentsPanel.visible = false
+        NodeSetFocus(m.commentsList, false)
+        AnimateVideo(false)
     end if
     m.settingsPage = ""
     m.settingsPanel.visible = false

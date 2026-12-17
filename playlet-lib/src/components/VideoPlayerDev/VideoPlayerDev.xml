@@ -166,5 +166,14 @@
             </ScrollableText>
         </Group>
 
+        <!-- comments side panel: the video shrinks to the left while it is open -->
+        <Group id="commentsPanel" visible="false" translation="[680,0]">
+            <Rectangle width="600" height="720" color="0x181818F2" />
+            <Label id="commentsTitle" translation="[30,34]" width="540" color="0xEBEBEBFF" font="font:LargeBoldSystemFont" />
+            <Rectangle translation="[30,100]" width="540" height="64" color="0xEBEBEBFF" />
+            <Label translation="[46,102]" width="508" height="60" wrap="true" maxLines="2" vertAlign="center" color="0x262626FF" font="font:SmallestSystemFont" text="Para comentar ou responder, abra o app YouTube no celular." />
+            <MarkupList id="commentsList" translation="[30,176]" itemComponentName="CommentItem" itemSize="[540,124]" itemSpacing="[0,6]" numRows="4" drawFocusFeedback="false" />
+        </Group>
+
     </children>
 </component>
