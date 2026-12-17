@@ -383,7 +383,7 @@ function ParseChapters(description as string) as object
     if description = ""
         return chapters
     end if
-    regex = CreateObject("roRegex", "^\W{0,3}\(?((\d{1,2}:)?\d{1,2}:\d{2})\)?[\s\-–—:|]*(.+)$", "")
+    regex = CreateObject("roRegex", "^\W{0,3}\({0,1}((\d{1,2}:){0,1}\d{1,2}:\d{2})\){0,1}[\s\-–—:|]*(.+)$", "")
     lastMs = -1
     for each line in description.Replace(Chr(13), "").Split(Chr(10))
         found = regex.Match(line)

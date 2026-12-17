@@ -50,7 +50,7 @@ function RebuildMarks() as void
             mark = CreateObject("roSGNode", "Rectangle")
             mark.width = 4
             mark.height = 12
-            mark.color = "#000000CC"
+            mark.color = "#1A1A1AFF"
             mark.translation = [(markMs / duration) * 1144.0 - 2, 0]
             m.marks.appendChild(mark)
         end if
