@@ -29,11 +29,32 @@ function Init()
     for each field in ["transportMode", "positionMs", "durationMs", "cursorMs", "isLive", "liveOffsetMs", "liveFloorMs", "atLiveEdge", "forceLiveBadge"]
         m.top.ObserveField(field, FuncName(Repaint))
     end for
+    m.marks = m.top.findNode("marks")
+    m.top.ObserveField("chapterMarksMs", FuncName(RebuildMarks))
+    m.top.ObserveField("durationMs", FuncName(RebuildMarks))
     m.top.ObserveField("focused", FuncName(OnFocusChange))
     m.top.ObserveField("glyph", FuncName(OnGlyph))
     m.top.ObserveField("sbFillBlend", FuncName(OnSbFillBlend))
 
     Repaint()
+end function
+
+function RebuildMarks() as void
+    m.marks.removeChildrenIndex(m.marks.getChildCount(), 0)
+    duration = m.top.durationMs
+    if duration <= 0 or m.top.isLive or m.top.chapterMarksMs = invalid
+        return
+    end if
+    for each markMs in m.top.chapterMarksMs
+        if markMs > 0 and markMs < duration
+            mark = CreateObject("roSGNode", "Rectangle")
+            mark.width = 4
+            mark.height = 12
+            mark.color = "#000000CC"
+            mark.translation = [(markMs / duration) * 1144.0 - 2, 0]
+            m.marks.appendChild(mark)
+        end if
+    end for
 end function
 
 function Repaint() as void

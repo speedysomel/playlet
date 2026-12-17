@@ -21,6 +21,7 @@
         <field id="sbBarUri" type="uri" alias="trackBg.uri" />
         <field id="sbFillBlend" type="color" />
         <field id="chapterText" type="string" alias="chapterLabel.text" />
+        <field id="chapterMarksMs" type="array" />
     </interface>
     <children>
         <Poster id="trackBg"
@@ -30,6 +31,8 @@
         <Poster id="trackFill"
             uri="pkg:/images/player/osd_sliderControl_small.$$RES$$.9.png"
             width="1144" height="12" blendColor="0x7C4DFFFF" clippingRect="[0,0,0,12]" loadDisplayMode="noScale" />
+        <!-- chapter separators, drawn over the fill -->
+        <Group id="marks" />
         <!-- the cursor: a 12px dot that swells half-again while the bar tier holds focus. PositionPlayhead
              moves it; the grow/shrink animations scale it about its center. -->
         <Poster id="playhead"

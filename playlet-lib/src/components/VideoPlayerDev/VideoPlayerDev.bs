@@ -342,9 +342,116 @@ function PushTransportToRenderers() as void
 
     ' SponsorBlock chapter label: the segment title while the cursor sits inside a segment (no-op + "" when off
     ' / no segments).
+    sponsorText = ""
     if m.sponsorblock.HasSegments()
-        m.trickPlayBar.chapterText = m.sponsorblock.ChapterTextForCursor(m.transport.cursorMs)
+        sponsorText = m.sponsorblock.ChapterTextForCursor(m.transport.cursorMs)
+        m.trickPlayBar.chapterText = sponsorText
     end if
+    UpdateChapters()
+    if sponsorText = "" and m.chapters <> invalid and m.chapters.Count() > 0
+        m.trickPlayBar.chapterText = ChapterTitleAt(m.transport.cursorMs)
+    end if
+end function
+
+'===============================================================================
+' CHAPTERS — the timestamps the creator wrote in the description ("0:00 Intro"), as YouTube reads them
+'===============================================================================
+function UpdateChapters() as void
+    content = m.top.content
+    if content = invalid
+        return
+    end if
+    description = ""
+    if content.hasField("videoDescription")
+        description = ValidString(content.videoDescription)
+    end if
+    key = ValidString(content.videoId) + ":" + description.Len().ToStr()
+    if m.chaptersKey = key and m.chapters <> invalid
+        return
+    end if
+    m.chaptersKey = key
+    m.chapters = ParseChapters(description)
+    marks = []
+    for each chapter in m.chapters
+        marks.Push(chapter.startMs)
+    end for
+    m.trickPlayBar.chapterMarksMs = marks
+end function
+
+function ParseChapters(description as string) as object
+    chapters = []
+    if description = ""
+        return chapters
+    end if
+    regex = CreateObject("roRegex", "^\W{0,3}\(?((\d{1,2}:)?\d{1,2}:\d{2})\)?[\s\-–—:|]*(.+)$", "")
+    lastMs = -1
+    for each line in description.Replace(Chr(13), "").Split(Chr(10))
+        found = regex.Match(line)
+        if found.Count() >= 4
+            seconds = 0
+            for each part in found[1].Split(":")
+                seconds = seconds * 60 + Val(part)
+            end for
+            startMs = Int(seconds * 1000)
+            title = found[3].Trim()
+            if title <> "" and startMs > lastMs
+                if chapters.Count() = 0 and startMs <> 0
+                    return []
+                end if
+                chapters.Push({ startMs: startMs, title: title })
+                lastMs = startMs
+            end if
+        end if
+    end for
+    if chapters.Count() < 3
+        return []
+    end if
+    return chapters
+end function
+
+function ChapterIndexAt(positionMs as integer) as integer
+    index = 0
+    if m.chapters = invalid
+        return 0
+    end if
+    for i = 0 to m.chapters.Count() - 1
+        if m.chapters[i].startMs <= positionMs
+            index = i
+        end if
+    end for
+    return index
+end function
+
+function ChapterTitleAt(positionMs as integer) as string
+    if m.chapters = invalid or m.chapters.Count() = 0
+        return ""
+    end if
+    return m.chapters[ChapterIndexAt(positionMs)].title
+end function
+
+function ShowChapters() as void
+    if m.settingsPanel = invalid or m.chapters = invalid or m.chapters.Count() = 0
+        return
+    end if
+    CloseSettings()
+    m.autoHide.control = "stop"
+    m.settingsPage = "description"
+    m.settingsTitle.text = "Capítulos"
+    m.descriptionText.visible = false
+    m.settingsList.visible = true
+    m.settingsEntries = []
+    list = CreateObject("roSGNode", "ContentNode")
+    for each chapter in m.chapters
+        totalSeconds = Int(chapter.startMs / 1000)
+        clock = Int(totalSeconds / 60).ToStr() + ":" + Right("0" + (totalSeconds mod 60).ToStr(), 2)
+        list.createChild("ContentNode").title = clock + "  " + chapter.title
+        m.settingsEntries.Push({ kind: "chapter", label: chapter.title, value: chapter.startMs })
+    end for
+    m.settingsList.content = list
+    m.settingsList.jumpToItem = ChapterIndexAt(Int(m.top.position * 1000))
+    m.settingsList.itemSelected = -1
+    m.settingsPanel.visible = true
+    NodeSetFocus(m.settingsList, true)
 end function
 
 ' Apply a seek (ms): the one writer of the device's `seek`. The live "jump to edge" sentinel maps to the
@@ -403,6 +510,15 @@ function OnKeyEvent(key as string, press as boolean) as boolean
         ' (the buttons) pulses the focused button so the press visibly lands somewhere.
         if key = RemoteKeys.Up or key = RemoteKeys.Down
             newTarget = PlayerCoordinatorLogic.NextFocusTarget(m.focusTarget, key)
+            if key = RemoteKeys.Up and m.focusTarget = PlayerCoordinatorLogic.FocusTarget.Bar
+                ' Up at the top of the chrome: the chapters when the video has them, else close the chrome like Back
+                if m.chapters <> invalid and m.chapters.Count() > 0
+                    ShowChapters()
+                else
+                    OnBackPress()
+                end if
+                return true
+            end if
             if newTarget <> m.focusTarget
                 SetFocusTarget(newTarget)
             else if key = RemoteKeys.Down
@@ -1042,6 +1158,11 @@ function OnSettingsSelected() as void
         return
     else if entry.kind = "close"
         CloseSettings()
+        return
+    else if entry.kind = "chapter"
+        CloseSettings()
+        m.transport.ForceIdleSeek(entry.value, true)
+        ApplyTransport()
         return
     else if entry.kind = "repeat"
         m.repeatVideo = not m.repeatVideo
