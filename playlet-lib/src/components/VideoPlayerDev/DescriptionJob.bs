@@ -17,6 +17,21 @@ function ExecuteJob() as void
         JobSuccess()
         return
     end if
+    if ValidString(input.replyToken) <> ""
+        outcome = { error: "Não foi possível carregar as respostas" }
+        try
+            found = InnertubeService.GetCommentReplies(input.replyToken, JobGetCancellation())
+            if found.error <> invalid
+                outcome = { error: "Não foi possível carregar as respostas: " + ValidString(found.error) }
+            else
+                outcome = found
+            end if
+        catch error
+            outcome = { error: "Não foi possível carregar as respostas: " + ValidString(error.message) }
+        end try
+        input.content.update({ videoComments: FormatJson(outcome) }, true)
+        return
+    end if
     if ValidBool(input.comments)
         outcome = { error: "Não foi possível carregar os comentários" }
         try

@@ -87,6 +87,8 @@ function Initialize()
     m.commentsTitle = m.top.findNode("commentsTitle")
     m.commentsList = m.top.findNode("commentsList")
     m.commentsOpen = false
+    m.commentsMode = "list"
+    m.commentsList.observeField("itemSelected", FuncName(OnCommentSelected))
     m.animTimer = CreateObject("roSGNode", "Timer")
     m.animTimer.duration = 0.03
     m.animTimer.repeat = true
@@ -480,7 +482,9 @@ function OnKeyEvent(key as string, press as boolean) as boolean
     ' the open settings panel takes every key the list did not use
     if m.settingsPage <> ""
         if press and (key = RemoteKeys.Back or key = RemoteKeys.Left)
-            if m.settingsPage = "main" or m.settingsPage = "description" or m.settingsPage = "comments"
+            if m.settingsPage = "comments" and m.commentsMode = "replies"
+                CloseReplies()
+            else if m.settingsPage = "main" or m.settingsPage = "description" or m.settingsPage = "comments"
                 CloseSettings()
             else
                 ShowSettingsPage("main")
@@ -877,6 +881,48 @@ function OnCommentsLoaded() as void
     end if
 end function
 
+' OK on a comment that has replies: the replies take the list's place until Back
+function OnCommentSelected() as void
+    index = m.commentsList.itemSelected
+    if index < 0
+        return
+    end if
+    m.commentsList.itemSelected = -1
+    if m.commentsMode <> "list" or m.commentsList.content = invalid
+        return
+    end if
+    item = m.commentsList.content.getChild(index)
+    if item = invalid or ValidString(item.url) = ""
+        return
+    end if
+    m.commentsMain = m.commentsList.content
+    m.commentsMainIndex = index
+    m.commentsMainTitle = m.commentsTitle.text
+    m.commentsMode = "replies"
+    m.commentsTitle.text = "Respostas"
+    FillComments(invalid, "Carregando respostas...")
+    m.repliesHolder = CreateObject("roSGNode", "ContentNode")
+    m.repliesHolder.addField("videoComments", "string", false)
+    m.repliesHolder.observeFieldScoped("videoComments", FuncName(OnRepliesLoaded))
+    input = { videoId: m.commentsVideoId, content: m.repliesHolder, replyToken: item.url }
+    JobSystem.QueueJob(m.top.jobQueue, Jobs.DescriptionJob, input, JobSystem.CreateCallback())
+end function
+
+function OnRepliesLoaded() as void
+    if m.repliesHolder = invalid or m.commentsMode <> "replies"
+        return
+    end if
+    FillComments(StringUtils.ParseJsonSafe(ValidString(m.repliesHolder.videoComments)), "")
+    m.commentsTitle.text = "Respostas"
+end function
+
+function CloseReplies() as void
+    m.commentsMode = "list"
+    m.commentsTitle.text = ValidString(m.commentsMainTitle)
+    m.commentsList.content = m.commentsMain
+    m.commentsList.jumpToItem = m.commentsMainIndex
+end function
+
 ' The comment cards: result = { total, comments: [{ author, time, likes, replies, text, avatar }] } or { error }
 function FillComments(result as dynamic, message as string) as void
     list = CreateObject("roSGNode", "ContentNode")
@@ -896,6 +942,7 @@ function FillComments(result as dynamic, message as string) as void
                 shortDescriptionLine1: ValidString(comment.likes)
                 shortDescriptionLine2: ValidString(comment.replies)
                 hdPosterUrl: ValidString(comment.avatar)
+                url: ValidString(comment.repliesToken)
             }, true)
         end for
     else
@@ -1207,6 +1254,7 @@ function CloseSettings() as void
     end if
     if m.commentsOpen
         m.commentsOpen = false
+        m.commentsMode = "list"
         m.commentsPanel.visible = false
         NodeSetFocus(m.commentsList, false)
         AnimateVideo(false)

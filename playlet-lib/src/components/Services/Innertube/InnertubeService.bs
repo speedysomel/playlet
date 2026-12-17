@@ -453,8 +453,16 @@ namespace InnertubeService
         if not commentsResponse.IsSuccess()
             return { error: commentsResponse.ErrorMessage() }
         end if
-        result = { total: "", comments: [] }
+        result = { total: "", comments: [], byKey: {}, threads: [] }
         CollectComments(commentsResponse.Json(), result, 0)
+        for each thread in result.threads
+            owner = result.byKey[thread.key]
+            if owner <> invalid
+                owner.repliesToken = thread.token
+            end if
+        end for
+        result.Delete("byKey")
+        result.Delete("threads")
         return result
     end function
 
@@ -498,7 +506,7 @@ namespace InnertubeService
     end function
 
     function CollectComments(node as dynamic, result as object, depth as integer) as void
-        if depth > 40 or result.comments.Count() >= 25
+        if depth > 40 or result.comments.Count() >= 40
             return
         end if
         if IsArray(node)
@@ -506,27 +514,50 @@ namespace InnertubeService
                 CollectComments(child, result, depth + 1)
             end for
         else if IsAssociativeArray(node)
+            payload = node["payload"]
+            if IsAssociativeArray(payload) and IsAssociativeArray(payload["commentEntityPayload"])
+                value = payload["commentEntityPayload"]
+                avatar = ValidString(ObjectUtils.Dig(value, ["author", "avatarThumbnailUrl"]))
+                if avatar = ""
+                    avatar = CommentAvatar(ObjectUtils.Dig(value, ["avatar", "image", "sources"]))
+                end if
+                if avatar.StartsWith("//")
+                    avatar = "https:" + avatar
+                end if
+                comment = {
+                    author: ValidString(ObjectUtils.Dig(value, ["author", "displayName"]))
+                    time: ValidString(ObjectUtils.Dig(value, ["properties", "publishedTime"]))
+                    likes: ValidString(ObjectUtils.Dig(value, ["toolbar", "likeCountNotliked"]))
+                    text: ValidString(ObjectUtils.Dig(value, ["properties", "content", "content"]))
+                    replies: ValidString(ObjectUtils.Dig(value, ["toolbar", "replyCount"]))
+                    avatar: avatar
+                    repliesToken: ""
+                }
+                result.comments.Push(comment)
+                entityKey = ValidString(node["entityKey"])
+                if entityKey <> ""
+                    result.byKey[entityKey] = comment
+                end if
+                return
+            end if
             for each key in node
                 name = LCase(key)
                 value = node[key]
-                if name = "commententitypayload" and IsAssociativeArray(value)
-                    result.comments.Push({
-                        author: ValidString(ObjectUtils.Dig(value, ["author", "displayName"]))
-                        time: ValidString(ObjectUtils.Dig(value, ["properties", "publishedTime"]))
-                        likes: ValidString(ObjectUtils.Dig(value, ["toolbar", "likeCountNotliked"]))
-                        text: ValidString(ObjectUtils.Dig(value, ["properties", "content", "content"]))
-                        replies: ValidString(ObjectUtils.Dig(value, ["toolbar", "replyCount"]))
-                        avatar: CommentAvatar(ObjectUtils.Dig(value, ["avatar", "image", "sources"]))
-                    })
+                if name = "commentthreadrenderer" and IsAssociativeArray(value)
+                    token = ""
+                    if IsAssociativeArray(value["replies"])
+                        token = ValidString(FindKey(value["replies"], "token", 0))
+                    end if
+                    if IsAssociativeArray(value["comment"]) and IsAssociativeArray(value["comment"]["commentRenderer"])
+                        result.comments.Push(CommentFromRenderer(value["comment"]["commentRenderer"], token))
+                    else
+                        viewKey = ValidString(ObjectUtils.Dig(value, ["commentViewModel", "commentViewModel", "commentKey"]))
+                        if viewKey <> "" and token <> ""
+                            result.threads.Push({ key: viewKey, token: token })
+                        end if
+                    end if
                 else if name = "commentrenderer" and IsAssociativeArray(value)
-                    result.comments.Push({
-                        author: Innertube.ParseText(value["authorText"])
-                        time: Innertube.ParseText(value["publishedTimeText"])
-                        likes: Innertube.ParseText(value["voteCount"])
-                        text: Innertube.ParseText(value["contentText"])
-                        replies: ValidString(value["replyCount"])
-                        avatar: CommentAvatar(ObjectUtils.Dig(value, ["authorThumbnail", "thumbnails"]))
-                    })
+                    result.comments.Push(CommentFromRenderer(value, ""))
                 else if name = "commentsheaderrenderer" and IsAssociativeArray(value)
                     result.total = Innertube.ParseText(value["countText"])
                 else
@@ -534,6 +565,34 @@ namespace InnertubeService
                 end if
             end for
         end if
+    end function
+
+    function CommentFromRenderer(value as object, token as string) as object
+        avatar = CommentAvatar(ObjectUtils.Dig(value, ["authorThumbnail", "thumbnails"]))
+        return {
+            author: Innertube.ParseText(value["authorText"])
+            time: Innertube.ParseText(value["publishedTimeText"])
+            likes: Innertube.ParseText(value["voteCount"])
+            text: Innertube.ParseText(value["contentText"])
+            replies: ValidString(value["replyCount"])
+            avatar: avatar
+            repliesToken: token
+        }
+    end function
+
+    ' the replies of one comment: { comments: [...] } or { error }
+    function GetCommentReplies(token as string, cancellation = invalid as object) as object
+        request = Innertube.CreateNextRequest({ "continuation": token })
+        request.Cancellation(cancellation)
+        response = request.Await()
+        if not response.IsSuccess()
+            return { error: response.ErrorMessage() }
+        end if
+        result = { total: "", comments: [], byKey: {}, threads: [] }
+        CollectComments(response.Json(), result, 0)
+        result.Delete("byKey")
+        result.Delete("threads")
+        return result
     end function
 
     function GetVideoOwnerId(videoId as string, cancellation = invalid as object) as string
