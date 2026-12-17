@@ -42,6 +42,9 @@ function ExecuteJob() as void
         else if input.browseId = "subscriptions"
             rows = AddNewestRow(contentNode, options, instance)
         else if options <> invalid
+            if input.browseId = "FEwhat_to_watch"
+                options.maxShelves = 30
+            end if
             rows = AddShelfRows(contentNode, input.browseId, options, instance)
         end if
     catch error
@@ -57,7 +60,7 @@ function ExecuteJob() as void
         for each feed in input.feeds
             if input.browseId = "FEwhat_to_watch"
                 ' the account shelves replace the generic rows
-                if rows > 0 and feed.id <> "subscriptions"
+                if rows >= 12 and feed.id <> "subscriptions"
                     continue for
                 end if
             else if input.browseId = "subscriptions"

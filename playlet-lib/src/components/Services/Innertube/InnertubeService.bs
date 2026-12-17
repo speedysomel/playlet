@@ -681,7 +681,7 @@ namespace InnertubeService
 
         shelves = []
         seen = {}
-        for page = 1 to 5
+        for page = 1 to 8
             request = Innertube.CreateBrowseRequest(browseId, Innertube.ClientType.Tv, pageOptions)
             if accessToken <> invalid
                 request.Header("Authorization", "Bearer " + accessToken)
