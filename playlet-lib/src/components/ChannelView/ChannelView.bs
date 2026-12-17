@@ -473,7 +473,7 @@ function OnNotifyResult() as void
     end if
     if result.error <> invalid
         DialogUtils.ShowDialogEx({ title: "Sino de notificações", message: ValidString(result.error) })
-    else if result.saved = true
+    else if ValidBool(result.saved)
         DialogUtils.ShowDialogEx({ title: "Sino de notificações", message: "Preferência salva." })
     else if IsArray(result.options)
         buttons = []

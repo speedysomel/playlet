@@ -17,7 +17,7 @@ function ExecuteJob() as void
         JobSuccess()
         return
     end if
-    if input.comments = true
+    if ValidBool(input.comments)
         text = ""
         try
             found = InnertubeService.GetComments(input.videoId, JobGetCancellation())

@@ -458,7 +458,7 @@ namespace InnertubeService
         return result
     end function
 
-    function FindCommentsToken(node as object, depth as integer) as string
+    function FindCommentsToken(node as dynamic, depth as integer) as string
         if depth > 40
             return ""
         end if
@@ -486,7 +486,7 @@ namespace InnertubeService
         return ""
     end function
 
-    function CollectComments(node as object, result as object, depth as integer) as void
+    function CollectComments(node as dynamic, result as object, depth as integer) as void
         if depth > 40 or result.comments.Count() >= 25
             return
         end if
@@ -1274,7 +1274,7 @@ namespace InnertubeService
         return { options: found }
     end function
 
-    function CollectNotificationOptions(node as object, parentLabel as string, found as object, depth as integer) as void
+    function CollectNotificationOptions(node as dynamic, parentLabel as string, found as object, depth as integer) as void
         if depth > 40
             return
         end if
