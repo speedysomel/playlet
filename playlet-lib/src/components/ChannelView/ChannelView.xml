@@ -61,10 +61,12 @@
 
             <ButtonEx
                 id="bellButton"
-                iconVisible="false"
+                iconVisible="true"
+                iconUri="pkg:/images/icons/bell.png"
+                textVisible="false"
                 anchor="[0.5,0.5]"
-                padding="[30,30]"
-                text="Sino"
+                padding="[22,22]"
+                text=""
                 visible="false"
                 translation="[1195,90]" />
 

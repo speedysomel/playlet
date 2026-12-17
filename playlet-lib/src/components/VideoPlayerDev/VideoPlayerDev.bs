@@ -652,13 +652,17 @@ function ShowDescription() as void
     m.descriptionText.visible = false
     m.settingsList.visible = true
     text = ValidString(content.videoDescription)
+    if text = "" and m.textCache <> invalid
+        text = ValidString(m.textCache["d" + content.videoId])
+    end if
     if text = ""
         FillDescriptionList("Carregando descrição...")
-        if not content.hasField("videoDescription")
-            content.addField("videoDescription", "string", false)
-        end if
-        content.observeFieldScoped("videoDescription", FuncName(OnDescriptionLoaded))
-        input = { videoId: content.videoId, content: content }
+        ' the job writes to a node of its own, never to the one the video is playing
+        m.descHolder = CreateObject("roSGNode", "ContentNode")
+        m.descHolder.addField("videoDescription", "string", false)
+        m.descHolder.observeFieldScoped("videoDescription", FuncName(OnDescriptionLoaded))
+        m.descVideoId = content.videoId
+        input = { videoId: content.videoId, content: m.descHolder }
         JobSystem.QueueJob(m.top.jobQueue, Jobs.DescriptionJob, input, JobSystem.CreateCallback())
     else
         FillDescriptionList(text)
@@ -668,13 +672,16 @@ function ShowDescription() as void
 end function
 
 function OnDescriptionLoaded() as void
-    content = m.top.content
-    if content = invalid
+    if m.descHolder = invalid
         return
     end if
-    content.unobserveFieldScoped("videoDescription")
-    if m.settingsPage = "description"
-        FillDescriptionList(ValidString(content.videoDescription))
+    text = ValidString(m.descHolder.videoDescription)
+    if m.textCache = invalid
+        m.textCache = {}
+    end if
+    m.textCache["d" + m.descVideoId] = text
+    if m.settingsPage = "description" and m.settingsTitle.text = "Descrição"
+        FillDescriptionList(text)
     end if
 end function
 
@@ -714,16 +721,16 @@ function ShowComments() as void
     m.descriptionText.visible = false
     m.settingsList.visible = true
     text = ""
-    if content.hasField("videoComments")
-        text = ValidString(content.videoComments)
+    if m.textCache <> invalid
+        text = ValidString(m.textCache["c" + content.videoId])
     end if
     if text = ""
         FillDescriptionList("Carregando comentários...")
-        if not content.hasField("videoComments")
-            content.addField("videoComments", "string", false)
-        end if
-        content.observeFieldScoped("videoComments", FuncName(OnCommentsLoaded))
-        input = { videoId: content.videoId, content: content, comments: true }
+        m.commentsHolder = CreateObject("roSGNode", "ContentNode")
+        m.commentsHolder.addField("videoComments", "string", false)
+        m.commentsHolder.observeFieldScoped("videoComments", FuncName(OnCommentsLoaded))
+        m.commentsVideoId = content.videoId
+        input = { videoId: content.videoId, content: m.commentsHolder, comments: true }
         JobSystem.QueueJob(m.top.jobQueue, Jobs.DescriptionJob, input, JobSystem.CreateCallback())
     else
         FillDescriptionList(text)
@@ -733,13 +740,16 @@ function ShowComments() as void
 end function
 
 function OnCommentsLoaded() as void
-    content = m.top.content
-    if content = invalid
+    if m.commentsHolder = invalid
         return
     end if
-    content.unobserveFieldScoped("videoComments")
+    text = ValidString(m.commentsHolder.videoComments)
+    if m.textCache = invalid
+        m.textCache = {}
+    end if
+    m.textCache["c" + m.commentsVideoId] = text
     if m.settingsPage = "description" and m.settingsTitle.text = "Comentários"
-        FillDescriptionList(ValidString(content.videoComments))
+        FillDescriptionList(text)
     end if
 end function
 

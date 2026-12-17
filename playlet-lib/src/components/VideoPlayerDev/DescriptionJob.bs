@@ -20,7 +20,7 @@ function ExecuteJob() as void
     if input.comments = true
         text = ""
         try
-            found = InnertubeService.GetComments(input.content.videoId, JobGetCancellation())
+            found = InnertubeService.GetComments(input.videoId, JobGetCancellation())
             if found.error <> invalid
                 text = "Não foi possível carregar os comentários: " + ValidString(found.error)
             else
@@ -54,7 +54,7 @@ function ExecuteJob() as void
     end if
     text = ""
     try
-        result = InnertubeService.GetVideoDescription(input.content.videoId, JobGetCancellation())
+        result = InnertubeService.GetVideoDescription(input.videoId, JobGetCancellation())
         if result.error <> invalid
             text = "Não foi possível buscar a descrição: " + ValidString(result.error)
         else
