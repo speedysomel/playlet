@@ -40,6 +40,11 @@ function OnNodeready()
 
     SetNavigation(m.rowList, RemoteKeys.Up, m.subscribeButton)
     SetNavigation(m.subscribeButton, RemoteKeys.Down, m.rowList)
+    m.bellButton = m.top.findNode("bellButton")
+    SetNavigation(m.subscribeButton, RemoteKeys.Right, m.bellButton)
+    SetNavigation(m.bellButton, RemoteKeys.Left, m.subscribeButton)
+    SetNavigation(m.bellButton, RemoteKeys.Down, m.rowList)
+    DisposableObserveFieldScoped(m.bellButton, "buttonSelected", FuncName(OnBellSelected))
 
     m.subscribeButton.text = Tr(Locale.Buttons.Subscribe)
     DisposableObserveFieldScoped(m.subscribeButton, "buttonSelected", FuncName(OnSubscribeButtonSelected))
@@ -399,6 +404,7 @@ function SetSubscribeButtonVisibility()
     if not isEnabled and m.subscribeButton.hasFocus()
         NodeSetFocus(m.rowList, true)
     end if
+    UpdateBellVisibility()
 end function
 
 function FetchSubscriptionStatus() as void
@@ -432,7 +438,82 @@ function OnFetchSubscriptionStatusDone(event as object) as void
     m.fetchSubscriptionStatusJob = invalid
 end function
 
+function UpdateBellVisibility() as void
+    if m.bellButton = invalid
+        return
+    end if
+    show = m.subscribeButton.visible and m.top.isSubscribed
+    m.bellButton.visible = show
+    m.bellButton.focusable = show
+    if not show and m.bellButton.hasFocus()
+        NodeSetFocus(m.subscribeButton, true)
+    end if
+end function
+
+function OnBellSelected() as void
+    profile = m.profilesService.currentProfile
+    if profile = invalid
+        return
+    end if
+    m.notifyAsked = true
+    m.bellInput = {
+        channelView: m.top
+        invidious: m.invidious
+        ucid: m.authorId
+        profile: profile
+        notifyMode: "load"
+    }
+    JobSystem.QueueJob(m.jobQueue, Jobs.FetchSubscriptionStatusJob, m.bellInput, JobSystem.CreateCallback())
+end function
+
+function OnNotifyResult() as void
+    result = StringUtils.ParseJsonSafe(m.top.notifyResult)
+    if not IsAssociativeArray(result)
+        return
+    end if
+    if result.error <> invalid
+        DialogUtils.ShowDialogEx({ title: "Sino de notificações", message: ValidString(result.error) })
+    else if result.saved = true
+        DialogUtils.ShowDialogEx({ title: "Sino de notificações", message: "Preferência salva." })
+    else if IsArray(result.options)
+        buttons = []
+        for each option in result.options
+            buttons.Push(option.label)
+        end for
+        buttons.Push("Cancelar")
+        dialog = DialogUtils.ShowDialogEx({ title: "Sino de notificações", message: "", buttons: buttons })
+        if dialog = invalid
+            return
+        end if
+        dialog.addFields({ "bellOptions": result.options })
+        dialog.observeField("buttonSelected", FuncName(OnBellDialogResult), ["buttonSelected"])
+    end if
+end function
+
+function OnBellDialogResult(event as object) as void
+    dialog = event.getRoSGNode()
+    options = dialog.bellOptions
+    index = event.GetData()
+    if not IsInt(index) or index < 0 or index >= options.Count()
+        return
+    end if
+    profile = m.profilesService.currentProfile
+    if profile = invalid
+        return
+    end if
+    input = {
+        channelView: m.top
+        invidious: m.invidious
+        ucid: m.authorId
+        profile: profile
+        notifyMode: "set"
+        params: options[index].params
+    }
+    JobSystem.QueueJob(m.jobQueue, Jobs.FetchSubscriptionStatusJob, input, JobSystem.CreateCallback())
+end function
+
 function OnSubscriptionChanged()
+    UpdateBellVisibility()
     if m.top.isSubscribed
         m.subscribeButton.text = Tr(Locale.Buttons.Unsubscribe)
     else

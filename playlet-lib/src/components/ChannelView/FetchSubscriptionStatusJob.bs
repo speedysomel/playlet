@@ -25,6 +25,29 @@ function ExecuteJob() as void
         return
     end if
 
+    if input.notifyMode <> invalid
+        callOptions = {
+            cancellation: cancellation
+            accessToken: auth.token
+            onBehalfOfUser: auth.activeIdentifyToken
+        }
+        outcome = { error: "A notificação do canal só funciona em perfis do YouTube" }
+        if profile.type = "youtube"
+            if input.notifyMode = "load"
+                outcome = InnertubeService.GetNotificationOptions(ucid, callOptions)
+            else
+                saved = InnertubeService.SetNotificationPreference(ValidString(input.params), callOptions)
+                if saved.error <> invalid
+                    outcome = { error: saved.error }
+                else
+                    outcome = { saved: true }
+                end if
+            end if
+        end if
+        channelView.notifyResult = FormatJson(outcome)
+        return
+    end if
+
     if profile.type = "youtube"
         subscriptionStatus = InnertubeService.GetSubscriptionStatusForChannel(ucid, {
             cancellation: cancellation

@@ -3,6 +3,7 @@
         <field id="content" type="node" onChange="OnContentSet" />
         <field id="authorId" type="string" onChange="OnAuthorIdChange" />
         <field id="isSubscribed" type="boolean" onChange="OnSubscriptionChanged" />
+        <field id="notifyResult" type="string" alwaysNotify="true" onChange="OnNotifyResult" />
         <field id="appController" type="node" bind="/AppController" />
         <field id="invidious" type="node" bind="/Invidious" />
         <field id="profilesService" type="node" bind="/ProfilesService" />
@@ -57,6 +58,15 @@
                 anchor="[0.5,0.5]"
                 padding="[30,30]"
                 translation="[1050,90]" />
+
+            <ButtonEx
+                id="bellButton"
+                iconVisible="false"
+                anchor="[0.5,0.5]"
+                padding="[30,30]"
+                text="Sino"
+                visible="false"
+                translation="[1195,90]" />
 
             <VideoRowList
                 itemComponentName="RowCell"

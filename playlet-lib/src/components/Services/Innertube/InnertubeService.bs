@@ -1250,6 +1250,91 @@ namespace InnertubeService
         }
     end function
 
+    ' The bell choices of a channel (all / personalized / none), as the TV channel page offers them:
+    ' { options: [{ label, params }] } or { error }
+    function GetNotificationOptions(channelId as string, options = invalid as object) as object
+        cancellation = OptionUtils.Get(options, "cancellation")
+        accessToken = OptionUtils.Get(options, "accessToken")
+
+        request = Innertube.CreateBrowseRequest(channelId, Innertube.ClientType.Tv, options)
+        request.Cancellation(cancellation)
+        if accessToken <> invalid
+            request.Header("Authorization", "Bearer " + accessToken)
+        end if
+        response = request.Await()
+        if not response.IsSuccess()
+            return { error: response.ErrorMessage() }
+        end if
+
+        found = []
+        CollectNotificationOptions(response.Json(), "", found, 0)
+        if found.Count() = 0
+            return { error: "O YouTube não informou as opções de notificação deste canal" }
+        end if
+        return { options: found }
+    end function
+
+    function CollectNotificationOptions(node as object, parentLabel as string, found as object, depth as integer) as void
+        if depth > 40
+            return
+        end if
+        if IsArray(node)
+            for each child in node
+                CollectNotificationOptions(child, parentLabel, found, depth + 1)
+            end for
+        else if IsAssociativeArray(node)
+            label = parentLabel
+            for each textKey in ["text", "title", "label"]
+                candidate = Innertube.ParseText(node[textKey])
+                if candidate <> ""
+                    label = candidate
+                    exit for
+                end if
+            end for
+            for each key in node
+                value = node[key]
+                if LCase(key).InStr("modifychannelnotificationpreference") >= 0 and IsAssociativeArray(value)
+                    params = ValidString(value["params"])
+                    duplicate = false
+                    for each existing in found
+                        if existing.params = params
+                            duplicate = true
+                        end if
+                    end for
+                    if params <> "" and not duplicate
+                        if label = ""
+                            label = "Opção " + (found.Count() + 1).ToStr()
+                        end if
+                        found.Push({ label: label, params: params })
+                    end if
+                else
+                    CollectNotificationOptions(value, label, found, depth + 1)
+                end if
+            end for
+        end if
+    end function
+
+    function SetNotificationPreference(params as string, options = invalid as object) as object
+        cancellation = OptionUtils.Get(options, "cancellation")
+        accessToken = OptionUtils.Get(options, "accessToken")
+        deviceInfo = CreateObject("roDeviceInfo")
+        payload = {
+            "context": Innertube.CreateContext(Innertube.ClientType.Tv, deviceInfo, options)
+            "params": params
+        }
+        request = HttpClient.Post("https://www.youtube.com/youtubei/v1/notification/modify_channel_preference?prettyPrint=false&alt=json").JsonBody(payload)
+        request.Headers(Innertube.CreateHeaders(Innertube.ClientType.Tv))
+        request.Cancellation(cancellation)
+        if accessToken <> invalid
+            request.Header("Authorization", "Bearer " + accessToken)
+        end if
+        response = request.Await()
+        if not response.IsSuccess()
+            return { error: response.ErrorMessage() }
+        end if
+        return { success: true }
+    end function
+
     function SubscribeToChannel(channelId as string, options = invalid as object) as object
         cancellation = OptionUtils.Get(options, "cancellation")
         accessToken = OptionUtils.Get(options, "accessToken")
