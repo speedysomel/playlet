@@ -64,11 +64,11 @@ sub FlushProgress()
     m.reg.Flush()
 end sub
 
-sub RememberPosition(id as string, pos as dynamic, dur as dynamic)
+sub RememberPosition(id as string, posi as dynamic, dur as dynamic)
     if m.progress.v[id] = invalid
         m.progress.o.Push(id)
     end if
-    m.progress.v[id] = [Int(pos), Int(dur)]
+    m.progress.v[id] = [Int(posi), Int(dur)]
     while m.progress.o.Count() > 100
         old = m.progress.o.Shift()
         m.progress.v.Delete(old)
@@ -295,9 +295,9 @@ sub OnEpSelected()
     end if
     m.eps.itemSelected = -1
     if idx = 0
-        pos = FollowIndex(m.cur.feed)
-        if pos >= 0
-            m.follows.Delete(pos)
+        posi = FollowIndex(m.cur.feed)
+        if posi >= 0
+            m.follows.Delete(posi)
         else if m.follows.Count() < 40
             m.follows.Push({ title: m.cur.title, feed: m.cur.feed, art: m.cur.art })
         end if
@@ -342,23 +342,23 @@ sub OnPosition()
     if m.screen <> "player"
         return
     end if
-    pos = m.video.position
+    posi = m.video.position
     dur = m.video.duration
     if dur = invalid or dur <= 0
         dur = m.nowEp.dur
     end if
     if dur > 0
-        w = 740 * pos / dur
+        w = 740 * posi / dur
         if w > 740
             w = 740
         end if
         m.barFill.width = w
-        m.timeLabel.text = FmtTime(pos) + " / " + FmtTime(dur)
+        m.timeLabel.text = FmtTime(posi) + " / " + FmtTime(dur)
     else
-        m.timeLabel.text = FmtTime(pos)
+        m.timeLabel.text = FmtTime(posi)
     end if
-    if pos > 5
-        RememberPosition(m.nowEp.id, pos, dur)
+    if posi > 5
+        RememberPosition(m.nowEp.id, posi, dur)
         m.ticks = m.ticks + 1
         if m.ticks mod 10 = 0
             FlushProgress()
@@ -405,18 +405,18 @@ sub LeavePlayer()
 end sub
 
 sub SeekBy(delta as integer)
-    pos = m.video.position + delta
+    posi = m.video.position + delta
     dur = m.video.duration
     if dur = invalid or dur <= 0
         dur = m.nowEp.dur
     end if
-    if dur > 0 and pos > dur - 2
-        pos = dur - 2
+    if dur > 0 and posi > dur - 2
+        posi = dur - 2
     end if
-    if pos < 0
-        pos = 0
+    if posi < 0
+        posi = 0
     end if
-    m.video.seek = pos
+    m.video.seek = posi
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
