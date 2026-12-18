@@ -17,6 +17,12 @@ function ExecuteJob() as void
     service = new Invidious.InvidiousService(input.invidious)
     instance = service.GetInstance()
 
+    if ValidString(input.continuation) <> ""
+        AppendShelves(input, instance)
+        JobSuccess()
+        return
+    end if
+
     AddHeader(contentNode, input.headerActions)
 
     rows = 0
@@ -77,8 +83,56 @@ function ExecuteJob() as void
     refreshRow = FeedRows.Create(contentNode, "Quer ver outros vídeos?")
     refreshRow.createChild("ActionContentNode").title = "Atualizar"
 
+    if input.browseId = "FEwhat_to_watch"
+        input.node.shelfContinuation = ValidString(m.shelfToken)
+    end if
     input.node.content = contentNode
     JobSuccess()
+end function
+
+' Endless home: the next page of account shelves goes in before the refresh card
+function AppendShelves(input as object, instance as dynamic) as void
+    node = input.node
+    token = ""
+    try
+        options = FeedAccount.Options(input.profile)
+        content = node.content
+        if options <> invalid and content <> invalid
+            options.disableShorts = input.disableShorts
+            options.cancellation = JobGetCancellation()
+            options.maxShelves = 10
+            options.continuation = input.continuation
+            result = InnertubeService.GetShelves(input.browseId, options)
+            refreshRow = invalid
+            count = content.getChildCount()
+            if count > 0
+                last = content.getChild(count - 1)
+                if last.title = "Quer ver outros vídeos?"
+                    refreshRow = last
+                    content.removeChild(last)
+                end if
+            end if
+            if result.error = invalid
+                token = ValidString(result.continuation)
+                for each shelf in result.shelves
+                    row = FeedRows.Create(content, shelf.title)
+                    if FeedRows.Append(row, shelf.items, instance, {}) = 0
+                        content.removeChild(row)
+                        continue for
+                    end if
+                    row.moreToken = ValidString(shelf.more)
+                    row.endless = row.getChild(0).type = "video"
+                end for
+            end if
+            if refreshRow <> invalid
+                content.appendChild(refreshRow)
+            end if
+        end if
+    catch error
+        LogError("Failed to load more rows:", error)
+    end try
+    node.shelfContinuation = token
+    node.loadingShelves = false
 end function
 
 function AddShortsRows(contentNode as object, profile as object, instance as dynamic) as void
@@ -158,6 +212,7 @@ function AddShelfRows(contentNode as object, browseId as string, options as obje
         LogWarn("Failed to load recommendation shelves:", result.error)
         return 0
     end if
+    m.shelfToken = ValidString(result.continuation)
     count = 0
     for each shelf in result.shelves
         row = FeedRows.Create(contentNode, shelf.title)

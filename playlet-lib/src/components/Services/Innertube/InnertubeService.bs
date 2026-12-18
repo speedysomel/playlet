@@ -681,6 +681,7 @@ namespace InnertubeService
 
         shelves = []
         seen = {}
+        lastContinuation = ""
         for page = 1 to 8
             request = Innertube.CreateBrowseRequest(browseId, Innertube.ClientType.Tv, pageOptions)
             if accessToken <> invalid
@@ -702,6 +703,7 @@ namespace InnertubeService
 
             found = { shelves: [], continuation: "" }
             CollectShelves(data, found, 0)
+            lastContinuation = found.continuation
 
             for each shelf in found.shelves
                 feeds = Innertube.ParseResponseDataForFeeds([shelf.content], {
@@ -736,7 +738,7 @@ namespace InnertubeService
             pageOptions.continuation = found.continuation
         end for
 
-        return { shelves: shelves }
+        return { shelves: shelves, continuation: lastContinuation }
     end function
 
     function CollectShelves(node as object, found as object, depth as integer) as void
