@@ -1,0 +1,68 @@
+function init()
+    m.bg = m.top.findNode("bg")
+    m.title = m.top.findNode("title")
+    m.meta = m.top.findNode("meta")
+    m.status = m.top.findNode("status")
+    m.barBg = m.top.findNode("barBg")
+    m.bar = m.top.findNode("bar")
+    m.pct = 0
+    m.isFollow = false
+end function
+
+sub OnLayout()
+    w = m.top.width
+    h = m.top.height
+    if w <= 0
+        return
+    end if
+    m.bg.width = w
+    m.bg.height = h
+    m.title.width = w - 40
+    m.meta.width = w - 300
+    m.status.translation = [w - 260, 62]
+    m.barBg.width = w - 40
+    m.bar.width = (w - 40) * m.pct / 100
+    if m.isFollow
+        m.title.translation = [20, (h - 36) / 2]
+    end if
+end sub
+
+sub OnContent()
+    c = m.top.itemContent
+    if c = invalid
+        return
+    end if
+    m.isFollow = c.description = "follow"
+    m.title.text = c.title
+    if m.isFollow
+        m.title.maxLines = 1
+        m.title.height = 36
+        m.title.color = "0xB79BFFFF"
+        m.meta.visible = false
+        m.status.visible = false
+        m.barBg.visible = false
+        m.bar.visible = false
+        m.pct = 0
+    else
+        m.title.maxLines = 2
+        m.title.height = 52
+        m.title.translation = [20, 8]
+        m.title.color = "0xEBEBEBFF"
+        m.meta.text = c.shortDescriptionLine1
+        m.status.text = c.shortDescriptionLine2
+        m.meta.visible = true
+        m.status.visible = true
+        m.pct = c.starRating
+        m.barBg.visible = m.pct > 0
+        m.bar.visible = m.pct > 0
+    end if
+    OnLayout()
+end sub
+
+sub OnFocus()
+    if m.top.itemHasFocus
+        m.bg.color = "0x3B2A6BFF"
+    else
+        m.bg.color = "0x1C1C2AFF"
+    end if
+end sub
