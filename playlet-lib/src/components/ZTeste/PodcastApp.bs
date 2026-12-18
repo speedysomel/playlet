@@ -9,6 +9,14 @@ function init()
     m.epName = m.top.findNode("epName")
     m.epCount = m.top.findNode("epCount")
     m.iconPlay = m.top.findNode("iconPlay")
+    m.bgAudio = m.top.findNode("bgAudio")
+    m.strip = m.top.findNode("strip")
+    m.hudBox = m.top.findNode("hudBox")
+    m.hintLabel = m.top.findNode("hintLabel")
+    m.hudTimer = CreateObject("roSGNode", "Timer")
+    m.hudTimer.duration = 5
+    m.hudTimer.repeat = false
+    m.hudTimer.observeField("fire", "OnHudTimer")
     m.msg = m.top.findNode("msg")
     m.player = m.top.findNode("player")
     m.video = m.top.findNode("video")
@@ -20,6 +28,7 @@ function init()
     m.stateLabel = m.top.findNode("stateLabel")
     m.rid = 0
     m.ticks = 0
+    m.isVideo = false
     m.screen = "home"
     m.backTo = "home"
     m.items = []
@@ -360,9 +369,59 @@ sub PlayEpisode(i as integer)
     m.timeLabel.text = ""
     m.stateLabel.text = "Carregando..."
     m.hint.text = ""
+    SetPlayerMode(ep.video = true)
     m.video.content = content
     m.video.control = "play"
     m.top.setFocus(true)
+end sub
+
+sub SetPlayerMode(isVideo as boolean)
+    m.isVideo = isVideo
+    m.bgAudio.visible = not isVideo
+    m.cover.visible = not isVideo
+    m.strip.visible = isVideo
+    m.hintLabel.visible = not isVideo
+    if isVideo
+        m.hudBox.translation = [-200, 90]
+        m.pShow.translation = [270, 392]
+        m.pEp.translation = [270, 426]
+        m.pEp.height = 50
+        m.pEp.maxLines = 1
+        ShowHud()
+    else
+        m.hudBox.translation = [0, 0]
+        m.pShow.translation = [470, 140]
+        m.pEp.translation = [470, 184]
+        m.pEp.height = 150
+        m.pEp.maxLines = 3
+        m.hudTimer.control = "stop"
+        SetHudVisible(true)
+    end if
+end sub
+
+sub SetHudVisible(shown as boolean)
+    m.hudBox.visible = shown
+    m.pShow.visible = shown or not m.isVideo
+    m.pEp.visible = shown or not m.isVideo
+    if m.isVideo
+        m.strip.visible = shown
+        m.pShow.visible = shown
+        m.pEp.visible = shown
+    end if
+end sub
+
+sub ShowHud()
+    SetHudVisible(true)
+    m.hudTimer.control = "stop"
+    if m.isVideo
+        m.hudTimer.control = "start"
+    end if
+end sub
+
+sub OnHudTimer()
+    if m.screen = "player" and m.isVideo and m.video.state = "playing"
+        SetHudVisible(false)
+    end if
 end sub
 
 sub OnPosition()
@@ -433,6 +492,7 @@ sub LeavePlayer()
     end if
     FlushProgress()
     m.video.control = "stop"
+    m.hudTimer.control = "stop"
     ShowEpisodes(m.epIndex + 1)
 end sub
 
@@ -456,6 +516,9 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return true
     end if
     if m.screen = "player"
+        if m.isVideo
+            ShowHud()
+        end if
         if key = "back"
             LeavePlayer()
         else if key = "OK" or key = "play"
