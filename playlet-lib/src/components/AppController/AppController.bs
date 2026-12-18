@@ -134,7 +134,7 @@ function OnKeyEvent(key as string, press as boolean) as boolean
         end if
         buttons = [Tr(Locale.Buttons.exit), Tr(Locale.Buttons.Cancel)]
         if CanSwitchApp()
-            buttons.push("Trocar para o Saimo TV")
+            buttons.push("Voltar ao menu de apps")
         end if
         dialog = DialogUtils.ShowDialogEx({
             message: Tr(Locale.Dialogs.ExitPlayletQuestion)

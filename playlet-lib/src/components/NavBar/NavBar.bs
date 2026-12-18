@@ -32,7 +32,7 @@ function AddSwitchAppItem() as void
         return
     end if
     item = CreateObject("roSGNode", "NavBarItemContent")
-    item.text = "Saimo TV"
+    item.text = "Menu de apps"
     item.icon = "pkg:/images/icons/swap.png"
     content.insertChild(item, 0)
     if m.top.initialFocus > -1
