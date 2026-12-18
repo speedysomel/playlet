@@ -1,0 +1,464 @@
+function init()
+    m.reg = CreateObject("roRegistrySection", "podcasts")
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.hint = m.top.findNode("hint")
+    m.grid = m.top.findNode("grid")
+    m.eps = m.top.findNode("eps")
+    m.msg = m.top.findNode("msg")
+    m.player = m.top.findNode("player")
+    m.video = m.top.findNode("video")
+    m.cover = m.top.findNode("cover")
+    m.pShow = m.top.findNode("pShow")
+    m.pEp = m.top.findNode("pEp")
+    m.barFill = m.top.findNode("barFill")
+    m.timeLabel = m.top.findNode("timeLabel")
+    m.stateLabel = m.top.findNode("stateLabel")
+    m.rid = 0
+    m.ticks = 0
+    m.screen = "home"
+    m.backTo = "home"
+    m.items = []
+    m.resultItems = []
+    m.episodes = []
+    m.cur = { title: "", feed: "", art: "" }
+    m.follows = LoadFollows()
+    m.progress = LoadProgress()
+    m.grid.observeField("itemSelected", "OnGridSelected")
+    m.eps.observeField("itemSelected", "OnEpSelected")
+    m.video.observeField("position", "OnPosition")
+    m.video.observeField("state", "OnVideoState")
+end function
+
+function OnActivate() as void
+    ShowHome()
+end function
+
+' ---------- storage ----------
+function LoadFollows() as object
+    if m.reg.Exists("follows")
+        data = ParseJson(m.reg.Read("follows"))
+        if data <> invalid and Type(data) = "roArray"
+            return data
+        end if
+    end if
+    return []
+end function
+
+sub SaveFollows()
+    m.reg.Write("follows", FormatJson(m.follows))
+    m.reg.Flush()
+end sub
+
+function LoadProgress() as object
+    if m.reg.Exists("progress")
+        data = ParseJson(m.reg.Read("progress"))
+        if data <> invalid and data.o <> invalid and data.v <> invalid
+            return data
+        end if
+    end if
+    return { o: [], v: {} }
+end function
+
+sub FlushProgress()
+    m.reg.Write("progress", FormatJson(m.progress))
+    m.reg.Flush()
+end sub
+
+sub RememberPosition(id as string, pos as dynamic, dur as dynamic)
+    if m.progress.v[id] = invalid
+        m.progress.o.Push(id)
+    end if
+    m.progress.v[id] = [Int(pos), Int(dur)]
+    while m.progress.o.Count() > 100
+        old = m.progress.o.Shift()
+        m.progress.v.Delete(old)
+    end while
+end sub
+
+function FollowIndex(feed as string) as integer
+    for i = 0 to m.follows.Count() - 1
+        if m.follows[i].feed = feed
+            return i
+        end if
+    end for
+    return -1
+end function
+
+function FmtTime(sec as dynamic) as string
+    s = Int(sec)
+    h = s \ 3600
+    mi = (s mod 3600) \ 60
+    se = s mod 60
+    ms = mi.ToStr()
+    ss = se.ToStr()
+    if se < 10
+        ss = "0" + ss
+    end if
+    if h > 0
+        if mi < 10
+            ms = "0" + ms
+        end if
+        return h.ToStr() + ":" + ms + ":" + ss
+    end if
+    return ms + ":" + ss
+end function
+
+' ---------- screens ----------
+sub HideAll()
+    m.grid.visible = false
+    m.eps.visible = false
+    m.player.visible = false
+    m.msg.visible = false
+end sub
+
+sub ShowMsg(text as string)
+    HideAll()
+    m.msg.text = text
+    m.msg.visible = true
+    m.top.setFocus(true)
+end sub
+
+sub ShowGrid(items as object)
+    m.items = items
+    root = CreateObject("roSGNode", "ContentNode")
+    for each it in items
+        c = root.CreateChild("ContentNode")
+        c.hdPosterUrl = it.art
+        c.fhdPosterUrl = it.art
+        c.shortDescriptionLine1 = it.title
+        c.title = it.title
+    end for
+    HideAll()
+    m.grid.content = root
+    m.grid.visible = true
+    m.grid.setFocus(true)
+end sub
+
+sub ShowHome()
+    m.screen = "home"
+    m.titleLabel.text = "Meus podcasts"
+    items = [{ kind: "search", title: "Buscar podcast", art: "pkg:/images/podcast-search.png", feed: "" }]
+    for each f in m.follows
+        items.Push({ kind: "show", title: f.title, art: f.art, feed: f.feed })
+    end for
+    ShowGrid(items)
+    if m.follows.Count() = 0
+        m.hint.text = "Você ainda não segue nenhum podcast. Escolha Buscar podcast para começar."
+    else
+        m.hint.text = "OK: abrir    *: buscar podcast    Voltar: menu"
+    end if
+end sub
+
+sub ShowResults()
+    m.screen = "results"
+    m.titleLabel.text = "Resultados da busca"
+    items = []
+    for each r in m.resultItems
+        items.Push({ kind: "show", title: r.title, art: r.art, feed: r.feed })
+    end for
+    ShowGrid(items)
+    m.hint.text = "OK: abrir    Voltar: meus podcasts"
+end sub
+
+sub OpenSearch()
+    dlg = CreateObject("roSGNode", "StandardKeyboardDialog")
+    dlg.title = "Buscar podcast"
+    dlg.message = ["Digite o nome do podcast"]
+    dlg.buttons = ["Buscar", "Cancelar"]
+    dlg.observeField("buttonSelected", "OnSearchButton")
+    dlg.observeField("wasClosed", "OnSearchClosed")
+    m.dialog = dlg
+    m.top.getScene().dialog = dlg
+end sub
+
+sub OnSearchButton()
+    idx = m.dialog.buttonSelected
+    text = m.dialog.text
+    m.dialog.close = true
+    if idx = 0 and text <> invalid and Len(text.Trim()) > 0
+        StartTask({ mode: "search", term: text.Trim() })
+        m.screen = "searching"
+        ShowMsg("Buscando...")
+        m.hint.text = "Voltar: cancelar"
+    end if
+end sub
+
+sub OnSearchClosed()
+    if m.screen = "home" or m.screen = "results"
+        m.grid.setFocus(true)
+    end if
+end sub
+
+sub StartTask(input as object)
+    m.rid = m.rid + 1
+    input.rid = m.rid
+    m.task = CreateObject("roSGNode", "PodcastTask")
+    m.task.observeField("result", "OnTask")
+    m.task.input = input
+    m.task.control = "RUN"
+end sub
+
+sub OpenShow(it as object)
+    m.cur = { title: it.title, feed: it.feed, art: it.art }
+    m.backTo = m.screen
+    m.screen = "loading"
+    ShowMsg("Carregando episódios...")
+    m.hint.text = "Voltar: cancelar"
+    StartTask({ mode: "feed", feed: it.feed })
+end sub
+
+sub OnTask()
+    r = m.task.result
+    if r = invalid or r.rid <> m.rid
+        return
+    end if
+    if not r.ok
+        ShowMsg(r.error)
+        m.hint.text = "Voltar: voltar"
+        if r.mode = "search"
+            m.screen = "searchfail"
+        else
+            m.screen = "loadfail"
+        end if
+        return
+    end if
+    if r.mode = "search"
+        m.resultItems = r.items
+        if r.items.Count() = 0
+            m.screen = "searchfail"
+            ShowMsg("Nenhum podcast encontrado.")
+            m.hint.text = "Voltar: voltar"
+        else
+            ShowResults()
+        end if
+    else
+        m.episodes = r.eps
+        if m.cur.art = "" and r.art <> invalid
+            m.cur.art = r.art
+        end if
+        ShowEpisodes(0)
+    end if
+end sub
+
+sub ShowEpisodes(startIndex as integer)
+    m.screen = "eps"
+    m.titleLabel.text = m.cur.title
+    root = CreateObject("roSGNode", "ContentNode")
+    c = root.CreateChild("ContentNode")
+    if FollowIndex(m.cur.feed) >= 0
+        c.title = "Deixar de seguir este podcast"
+    else
+        c.title = "Seguir este podcast"
+    end if
+    for each ep in m.episodes
+        text = ep.title
+        if ep.date <> ""
+            text = ep.date + "  -  " + ep.title
+        end if
+        p = m.progress.v[ep.id]
+        if p <> invalid
+            if p[1] > 0 and p[0] >= p[1] - 30
+                text = text + "  [concluído]"
+            else if p[0] > 30
+                text = text + "  [parou em " + FmtTime(p[0]) + "]"
+            end if
+        end if
+        e = root.CreateChild("ContentNode")
+        e.title = text
+    end for
+    HideAll()
+    m.eps.content = root
+    m.eps.visible = true
+    m.eps.jumpToItem = startIndex
+    m.eps.setFocus(true)
+    m.hint.text = "OK: tocar    Voltar: lista anterior"
+end sub
+
+sub OnGridSelected()
+    idx = m.grid.itemSelected
+    if idx < 0
+        return
+    end if
+    m.grid.itemSelected = -1
+    it = m.items[idx]
+    if it.kind = "search"
+        OpenSearch()
+    else
+        OpenShow(it)
+    end if
+end sub
+
+sub OnEpSelected()
+    idx = m.eps.itemSelected
+    if idx < 0
+        return
+    end if
+    m.eps.itemSelected = -1
+    if idx = 0
+        pos = FollowIndex(m.cur.feed)
+        if pos >= 0
+            m.follows.Delete(pos)
+        else if m.follows.Count() < 40
+            m.follows.Push({ title: m.cur.title, feed: m.cur.feed, art: m.cur.art })
+        end if
+        SaveFollows()
+        ShowEpisodes(0)
+    else
+        PlayEpisode(idx - 1)
+    end if
+end sub
+
+' ---------- player ----------
+sub PlayEpisode(i as integer)
+    ep = m.episodes[i]
+    m.epIndex = i
+    m.nowEp = ep
+    content = CreateObject("roSGNode", "ContentNode")
+    content.url = ep.url
+    content.title = ep.title
+    content.streamFormat = ep.fmt
+    p = m.progress.v[ep.id]
+    if p <> invalid and p[0] > 10
+        if not (p[1] > 0 and p[0] >= p[1] - 30)
+            content.playStart = p[0]
+        end if
+    end if
+    m.screen = "player"
+    HideAll()
+    m.player.visible = true
+    m.cover.uri = m.cur.art
+    m.pShow.text = m.cur.title
+    m.pEp.text = ep.title
+    m.barFill.width = 0
+    m.timeLabel.text = ""
+    m.stateLabel.text = "Carregando..."
+    m.hint.text = ""
+    m.video.content = content
+    m.video.control = "play"
+    m.top.setFocus(true)
+end sub
+
+sub OnPosition()
+    if m.screen <> "player"
+        return
+    end if
+    pos = m.video.position
+    dur = m.video.duration
+    if dur = invalid or dur <= 0
+        dur = m.nowEp.dur
+    end if
+    if dur > 0
+        w = 740 * pos / dur
+        if w > 740
+            w = 740
+        end if
+        m.barFill.width = w
+        m.timeLabel.text = FmtTime(pos) + " / " + FmtTime(dur)
+    else
+        m.timeLabel.text = FmtTime(pos)
+    end if
+    if pos > 5
+        RememberPosition(m.nowEp.id, pos, dur)
+        m.ticks = m.ticks + 1
+        if m.ticks mod 10 = 0
+            FlushProgress()
+        end if
+    end if
+end sub
+
+sub OnVideoState()
+    if m.screen <> "player"
+        return
+    end if
+    st = m.video.state
+    if st = "buffering"
+        m.stateLabel.text = "Carregando..."
+    else if st = "playing"
+        m.stateLabel.text = ""
+    else if st = "paused"
+        m.stateLabel.text = "Pausado"
+    else if st = "error"
+        m.stateLabel.text = "Não foi possível tocar este episódio."
+    else if st = "finished"
+        dur = m.video.duration
+        if dur = invalid or dur <= 0
+            dur = m.nowEp.dur
+        end if
+        RememberPosition(m.nowEp.id, dur, dur)
+        LeavePlayer()
+    end if
+end sub
+
+sub LeavePlayer()
+    if m.video.position > 5
+        dur = m.video.duration
+        if dur = invalid or dur <= 0
+            dur = m.nowEp.dur
+        end if
+        if m.video.state <> "finished"
+            RememberPosition(m.nowEp.id, m.video.position, dur)
+        end if
+    end if
+    FlushProgress()
+    m.video.control = "stop"
+    ShowEpisodes(m.epIndex + 1)
+end sub
+
+sub SeekBy(delta as integer)
+    pos = m.video.position + delta
+    dur = m.video.duration
+    if dur = invalid or dur <= 0
+        dur = m.nowEp.dur
+    end if
+    if dur > 0 and pos > dur - 2
+        pos = dur - 2
+    end if
+    if pos < 0
+        pos = 0
+    end if
+    m.video.seek = pos
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press
+        return true
+    end if
+    if m.screen = "player"
+        if key = "back"
+            LeavePlayer()
+        else if key = "OK" or key = "play"
+            if m.video.state = "playing"
+                m.video.control = "pause"
+            else if m.video.state = "paused"
+                m.video.control = "resume"
+            end if
+        else if key = "left" or key = "rewind"
+            SeekBy(-15)
+        else if key = "right" or key = "fastforward"
+            SeekBy(30)
+        end if
+        return true
+    end if
+    if key = "back"
+        if m.screen = "home"
+            m.top.closed = true
+        else if m.screen = "results"
+            ShowHome()
+        else if m.screen = "eps" or m.screen = "loading" or m.screen = "loadfail"
+            m.rid = m.rid + 1
+            if m.backTo = "results"
+                ShowResults()
+            else
+                ShowHome()
+            end if
+        else
+            m.rid = m.rid + 1
+            ShowHome()
+        end if
+        return true
+    else if key = "options" and (m.screen = "home" or m.screen = "results")
+        OpenSearch()
+        return true
+    end if
+    return false
+end function
