@@ -60,6 +60,7 @@ function OnRowItemFocused(event as object) as void
 
     rowIndex = index[0]
     rowItemIndex = index[1]
+    MaybeLoadMoreShelves(rowIndex)
 
     row = m.top.content.GetChild(rowIndex)
     if row = invalid or row.subtype() <> "FeedContentNode"
@@ -286,8 +287,31 @@ function OnCurrentProfileChanged()
     InitContent()
 end function
 
+' Account home: more shelves are fetched while the user scrolls down
+function MaybeLoadMoreShelves(rowIndex as integer) as void
+    if m.top.shelfBrowseId <> "FEwhat_to_watch" or m.top.loadingShelves or m.top.shelfContinuation = ""
+        return
+    end if
+    if m.top.content = invalid or rowIndex < m.top.content.getChildCount() - 4
+        return
+    end if
+    m.top.loadingShelves = true
+    input = {
+        node: m.top
+        browseId: m.top.shelfBrowseId
+        continuation: m.top.shelfContinuation
+        profile: m.profilesService.currentProfile
+        invidious: m.invidious
+        disableShorts: m.preferences["content_feed.disable_shorts"]
+        feeds: []
+    }
+    JobSystem.QueueJob(m.jobQueue, Jobs.ShelfFeedJob, input, JobSystem.CreateCallback())
+end function
+
 function InitContent() as void
     CancelCurrentJobs()
+    m.top.shelfContinuation = ""
+    m.top.loadingShelves = false
 
     if m.top.feeds = invalid
         m.top.content = invalid
