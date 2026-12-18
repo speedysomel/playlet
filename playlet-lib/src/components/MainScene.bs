@@ -87,3 +87,32 @@ function OnAnnouncementDialogClosed()
     m.scene.signalBeacon("AppDialogComplete")
     m.scene.signalBeacon("AppLaunchComplete")
 end function
+
+' The Podcasts app of this channel plays a video here, and is told when the player closes.
+function OnPodcastVideoId() as void
+    videoId = m.top.podcastVideoId
+    if videoId = ""
+        return
+    end if
+    queue = m.top.findNode("VideoQueue")
+    if queue = invalid
+        return
+    end if
+    m.podcastPlayerSeen = false
+    queue.unobserveField("player")
+    queue.observeField("player", FuncName(OnPodcastPlayerChanged))
+    node = CreateObject("roSGNode", "VideoContentNode")
+    node.videoId = videoId
+    queue.playVideo = node
+end function
+
+function OnPodcastPlayerChanged() as void
+    queue = m.top.findNode("VideoQueue")
+    if queue.player <> invalid
+        m.podcastPlayerSeen = true
+    else if m.podcastPlayerSeen
+        m.podcastPlayerSeen = false
+        queue.unobserveField("player")
+        m.top.podcastVideoEnded = true
+    end if
+end function

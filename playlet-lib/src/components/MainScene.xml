@@ -1,4 +1,8 @@
 <component name="MainScene" extends="Group" includes="AutoBind">
+    <interface>
+        <field id="podcastVideoId" type="string" alwaysNotify="true" onChange="OnPodcastVideoId" />
+        <field id="podcastVideoEnded" type="boolean" alwaysNotify="true" />
+    </interface>
     <children>
         <!-- Logger should remain the first child, to make sure it is initialized first in the scene -->
         <Logger id="Logger" />
