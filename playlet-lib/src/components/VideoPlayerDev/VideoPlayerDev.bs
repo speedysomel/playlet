@@ -96,6 +96,7 @@ function Initialize()
     m.descriptionText = m.top.findNode("descriptionText")
     m.descCard = m.top.findNode("descCard")
     m.badge4k = m.top.findNode("badge4k")
+    m.badgeHdr = m.top.findNode("badgeHdr")
     m.armedTimerId = TransportController.Timer.None ' which module timer the single transportTimer holds
     m.lastCommitSeq = 0
     m.lastFinishSeq = 0
@@ -1090,6 +1091,9 @@ function VideoHeights() as object
 end function
 
 function Update4kBadge() as void
+    if m.badgeHdr <> invalid
+        m.badgeHdr.visible = VideoHeights().hdr.Count() > 0
+    end if
     if m.badge4k <> invalid
         m.badge4k.visible = VideoHeights().offered.DoesExist("2160")
     end if
@@ -2176,6 +2180,9 @@ function StartVideoContentJob(videoContentNode as object)
     m.buttonRow.saved = false
     m.buttonRow.channelThumb = ""
     m.buttonRow.avatarFor = ""
+    if m.badgeHdr <> invalid
+        m.badgeHdr.visible = false
+    end if
     if m.badge4k <> invalid
         m.badge4k.visible = false
     end if

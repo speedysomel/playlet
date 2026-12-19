@@ -102,11 +102,18 @@
                         color="0xFEFEFEFF" horizAlign="left" vertAlign="top" wrap="false">
                         <Font role="font" uri="font:SystemFontFile" size="24" />
                     </Label>
-                    <Rectangle id="badge4k" width="44" height="26" color="0xEBEBEBFF" visible="false">
-                        <Label text="4K" width="44" height="26" horizAlign="center" vertAlign="center" color="0x161616FF">
-                            <Font role="font" uri="font:BoldSystemFontFile" size="18" />
-                        </Label>
-                    </Rectangle>
+                    <LayoutGroup layoutDirection="horiz" itemSpacings="[8]">
+                        <Rectangle id="badge4k" width="44" height="26" color="0xEBEBEBFF" visible="false">
+                            <Label text="4K" width="44" height="26" horizAlign="center" vertAlign="center" color="0x161616FF">
+                                <Font role="font" uri="font:BoldSystemFontFile" size="18" />
+                            </Label>
+                        </Rectangle>
+                        <Rectangle id="badgeHdr" width="56" height="26" color="0xEBEBEBFF" visible="false">
+                            <Label text="HDR" width="56" height="26" horizAlign="center" vertAlign="center" color="0x161616FF">
+                                <Font role="font" uri="font:BoldSystemFontFile" size="18" />
+                            </Label>
+                        </Rectangle>
+                    </LayoutGroup>
                 </LayoutGroup>
                 <Clock id="clock" />
             </Group>
