@@ -37,17 +37,7 @@ function Update()
     hours = m.dateTime.GetHours()
     minutes = m.dateTime.GetMinutes()
 
-    if hours >= 12
-        ampm = "p.m."
-    else
-        ampm = "a.m."
-    end if
-    hours12 = hours mod 12
-    if hours12 = 0
-        hours12 = 12
-    end if
-
-    m.top.text = hours12.ToStr() + ":" + minutes.ToStr("%02d") + " " + ampm
+    m.top.text = hours.ToStr("%02d") + ":" + minutes.ToStr("%02d")
 end function
 
 function OnDispose()
