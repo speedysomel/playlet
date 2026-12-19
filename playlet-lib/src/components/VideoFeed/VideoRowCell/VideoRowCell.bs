@@ -57,7 +57,7 @@ function OnContentSet() as void
 
     ' the TV client lists the "4K" badge among the text lines
     is4k = ValidBool(content.is4k)
-    isHdr = false
+    isHdr = ValidBool(content.isHdr)
     for each line in ValidArray(lines)
         padded = " " + ValidString(line) + " "
         if padded.InStr(" 4K ") >= 0

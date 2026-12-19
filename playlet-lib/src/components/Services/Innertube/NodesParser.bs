@@ -38,11 +38,39 @@ namespace Innertube
             name = LCase(key)
             if name = "tilerenderer" or name = "videorenderer" or name = "compactvideorenderer" or name = "gridvideorenderer" or name = "playlistvideorenderer" or name = "lockupviewmodel"
                 context["cardHas4k"] = HasBadge4k(nodeData[key], 0)
+                context["cardHasHdr"] = HasBadgeHdr(nodeData[key], 0)
             end if
 
             subdata = directive(nodeData[key], context)
             ParseNode(subdata, context)
         end for
+    end function
+
+    ' True if a card carries an HDR / Dolby Vision badge (a string that is exactly that)
+    function HasBadgeHdr(node as object, depth as integer) as boolean
+        if depth > 14
+            return false
+        end if
+        if IsArray(node)
+            for each child in node
+                if HasBadgeHdr(child, depth + 1)
+                    return true
+                end if
+            end for
+        else if IsAssociativeArray(node)
+            for each key in node
+                value = node[key]
+                if IsString(value)
+                    upper = UCase(value)
+                    if upper = "HDR" or upper = "HDR10" or upper = "HDR10+" or upper = "DOLBY VISION" or upper = "4K HDR"
+                        return true
+                    end if
+                else if HasBadgeHdr(value, depth + 1)
+                    return true
+                end if
+            end for
+        end if
+        return false
     end function
 
     ' True if a card carries YouTube's "4K" badge, whatever shape the badge takes
@@ -2251,6 +2279,10 @@ namespace Innertube
             item["is4k"] = true
         end if
         context["cardHas4k"] = false
+        if ValidBool(context.cardHasHdr) and IsAssociativeArray(item)
+            item["isHdr"] = true
+        end if
+        context["cardHasHdr"] = false
         context.currentFeed.items.Push(item)
     end function
 
