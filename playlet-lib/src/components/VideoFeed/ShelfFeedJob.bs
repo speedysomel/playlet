@@ -106,8 +106,21 @@ function AppendShelves(input as object, instance as dynamic) as void
             options.disableShorts = input.disableShorts
             options.cancellation = JobGetCancellation()
             options.maxShelves = 10
-            options.continuation = input.continuation
+            ' "again" = no continuation left: fetch the home again and keep only videos not shown yet
+            if input.continuation <> "again"
+                options.continuation = input.continuation
+            end if
             result = InnertubeService.GetShelves(input.browseId, options)
+            seen = {}
+            for r = 0 to content.getChildCount() - 1
+                existing = content.getChild(r)
+                for v = 0 to existing.getChildCount() - 1
+                    seenId = ValidString(existing.getChild(v).videoId)
+                    if seenId <> ""
+                        seen[seenId] = true
+                    end if
+                end for
+            end for
             refreshRow = invalid
             count = content.getChildCount()
             if count > 0
@@ -119,9 +132,25 @@ function AppendShelves(input as object, instance as dynamic) as void
             end if
             if result.error = invalid
                 token = ValidString(result.continuation)
+                if token = ""
+                    token = "again"
+                end if
                 for each shelf in result.shelves
+                    fresh = []
+                    for each candidate in shelf.items
+                        candidateId = ValidString(candidate.videoId)
+                        if candidateId = "" or not seen.DoesExist(candidateId)
+                            fresh.push(candidate)
+                            if candidateId <> ""
+                                seen[candidateId] = true
+                            end if
+                        end if
+                    end for
+                    if fresh.Count() = 0
+                        continue for
+                    end if
                     row = FeedRows.Create(content, shelf.title)
-                    if FeedRows.Append(row, shelf.items, instance, {}) = 0
+                    if FeedRows.Append(row, fresh, instance, {}) = 0
                         content.removeChild(row)
                         continue for
                     end if
