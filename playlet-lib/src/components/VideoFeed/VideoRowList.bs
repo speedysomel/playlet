@@ -60,6 +60,9 @@ function OnRowItemFocused(event as object) as void
 
     rowIndex = index[0]
     rowItemIndex = index[1]
+    if PruneOldShelves(rowIndex, rowItemIndex)
+        return
+    end if
     MaybeLoadMoreShelves(rowIndex)
 
     row = m.top.content.GetChild(rowIndex)
@@ -288,6 +291,19 @@ function OnCurrentProfileChanged()
 end function
 
 ' Account home: more shelves are fetched while the user scrolls down
+' On the endless home, drop the oldest 5 shelves once many are loaded, to keep memory low
+function PruneOldShelves(rowIndex as integer, rowItemIndex as integer) as boolean
+    if m.top.shelfBrowseId <> "FEwhat_to_watch" or m.top.loadingShelves or m.top.content = invalid
+        return false
+    end if
+    if m.top.content.getChildCount() < 20 or rowIndex < 10
+        return false
+    end if
+    m.top.content.removeChildrenIndex(5, 0)
+    m.top.jumpToRowItem = [rowIndex - 5, rowItemIndex]
+    return true
+end function
+
 function MaybeLoadMoreShelves(rowIndex as integer) as void
     if m.top.shelfBrowseId <> "FEwhat_to_watch" or m.top.loadingShelves or m.top.shelfContinuation = ""
         return
