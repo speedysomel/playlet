@@ -94,6 +94,7 @@ function Initialize()
     m.animTimer.repeat = true
     m.animTimer.observeField("fire", FuncName(OnVideoAnimTick))
     m.descriptionText = m.top.findNode("descriptionText")
+    m.descCard = m.top.findNode("descCard")
     m.badge4k = m.top.findNode("badge4k")
     m.armedTimerId = TransportController.Timer.None ' which module timer the single transportTimer holds
     m.lastCommitSeq = 0
@@ -448,6 +449,7 @@ function ShowChapters() as void
     m.settingsPage = "description"
     m.settingsTitle.text = "Capítulos"
     m.descriptionText.visible = false
+    m.descCard.visible = false
     m.settingsList.visible = true
     m.settingsEntries = []
     list = CreateObject("roSGNode", "ContentNode")
@@ -719,6 +721,9 @@ end function
 function HandleButtonsKey(key as string) as boolean
     if key = RemoteKeys.Left or key = RemoteKeys.Right
         newIndex = PlayerCoordinatorLogic.NextButtonIndex(m.focusedButton, key, m.buttonRow.buttonCount)
+        if newIndex = PlayerCoordinatorLogic.PlayerButton.Bell and not m.buttonRow.isSubscribed
+            newIndex = PlayerCoordinatorLogic.NextButtonIndex(newIndex, key, m.buttonRow.buttonCount)
+        end if
         if newIndex = m.focusedButton
             ' clamped at the row's end: pulse the focused button so the press visibly lands somewhere.
             m.buttonRow.nudge = true
@@ -757,6 +762,8 @@ function ActivateButton(index as integer) as void
         ToggleRating("dislike")
     else if index = PlayerCoordinatorLogic.PlayerButton.Subscribe
         ToggleSubscription()
+    else if index = PlayerCoordinatorLogic.PlayerButton.Bell
+        OpenPlayerBell()
     else if index = PlayerCoordinatorLogic.PlayerButton.Save
         ToggleSaved()
     else if index = PlayerCoordinatorLogic.PlayerButton.Captions
@@ -777,8 +784,9 @@ function ShowDescription() as void
     m.settingsPage = "description"
     m.settingsTitle.text = "Descrição"
     m.settingsEntries = []
-    m.descriptionText.visible = false
-    m.settingsList.visible = true
+    m.settingsList.visible = false
+    m.descCard.visible = true
+    m.descriptionText.visible = true
     text = ValidString(content.videoDescription)
     if text = "" and m.textCache <> invalid
         text = ValidString(m.textCache["d" + content.videoId])
@@ -796,7 +804,7 @@ function ShowDescription() as void
         FillDescriptionList(text)
     end if
     m.settingsPanel.visible = true
-    NodeSetFocus(m.settingsList, true)
+    NodeSetFocus(m.descriptionText, true)
 end function
 
 function OnDescriptionLoaded() as void
@@ -813,27 +821,9 @@ function OnDescriptionLoaded() as void
     end if
 end function
 
-' The description as plain rows of the list, which scrolls with up and down
+' The whole description as one card of text, which scrolls with up and down
 function FillDescriptionList(text as string) as void
-    list = CreateObject("roSGNode", "ContentNode")
-    for each paragraph in text.Replace(Chr(13), "").Split(Chr(10))
-        words = paragraph.Split(" ")
-        line = ""
-        for each word in words
-            if line.Len() + word.Len() + 1 > 32 and line <> ""
-                list.createChild("ContentNode").title = line
-                line = word
-            else if line = ""
-                line = word
-            else
-                line = line + " " + word
-            end if
-        end for
-        list.createChild("ContentNode").title = line
-    end for
-    m.settingsList.content = list
-    m.settingsList.jumpToItem = 0
-    m.settingsList.itemSelected = -1
+    m.descriptionText.text = text
 end function
 
 function ShowComments() as void
@@ -1233,6 +1223,7 @@ function ShowSettingsPage(page as string) as void
     m.settingsList.content = list
     m.settingsList.visible = true
     m.descriptionText.visible = false
+    m.descCard.visible = false
     m.settingsList.jumpToItem = 0
     ' the list only notifies when the index changes: forget the last choice so it can be chosen again
     m.settingsList.itemSelected = -1
@@ -1509,11 +1500,72 @@ function ResetPlayerSubscription() as void
     end if
     m.subscriptionState = CreateObject("roSGNode", "SubscriptionState")
     m.subscriptionState.observeField("isSubscribed", FuncName(OnPlayerSubscriptionChange))
+    m.subscriptionState.observeField("notifyResult", FuncName(OnPlayerNotifyResult))
     m.buttonRow.isSubscribed = false
 end function
 
 function OnPlayerSubscriptionChange() as void
     m.buttonRow.isSubscribed = m.subscriptionState.isSubscribed
+end function
+
+function OpenPlayerBell() as void
+    content = m.top.content
+    profile = m.top.profilesService.currentProfile
+    if content = invalid or profile = invalid or StringUtils.IsNullOrEmpty(content.authorId) or m.subscriptionState = invalid
+        return
+    end if
+    input = {
+        channelView: m.subscriptionState
+        invidious: m.top.invidious
+        ucid: content.authorId
+        profile: profile
+        notifyMode: "load"
+    }
+    JobSystem.QueueJob(m.top.jobQueue, Jobs.FetchSubscriptionStatusJob, input, JobSystem.CreateCallback())
+end function
+
+function OnPlayerNotifyResult() as void
+    result = StringUtils.ParseJsonSafe(m.subscriptionState.notifyResult)
+    if not IsAssociativeArray(result)
+        return
+    end if
+    if result.error <> invalid
+        DialogUtils.ShowDialogEx({ title: "Sino de notificações", message: ValidString(result.error) })
+    else if ValidBool(result.saved)
+        DialogUtils.ShowDialogEx({ title: "Sino de notificações", message: "Preferência salva." })
+    else if IsArray(result.options)
+        buttons = []
+        for each option in result.options
+            buttons.Push(option.label)
+        end for
+        buttons.Push("Cancelar")
+        dialog = DialogUtils.ShowDialogEx({ title: "Sino de notificações", message: "", buttons: buttons })
+        if dialog = invalid
+            return
+        end if
+        dialog.addFields({ "bellOptions": result.options })
+        dialog.observeField("buttonSelected", FuncName(OnPlayerBellDialog), ["buttonSelected"])
+    end if
+end function
+
+function OnPlayerBellDialog(event as object) as void
+    dialog = event.getRoSGNode()
+    options = dialog.bellOptions
+    index = event.GetData()
+    content = m.top.content
+    profile = m.top.profilesService.currentProfile
+    if not IsInt(index) or index < 0 or index >= options.Count() or content = invalid or profile = invalid or m.subscriptionState = invalid
+        return
+    end if
+    input = {
+        channelView: m.subscriptionState
+        invidious: m.top.invidious
+        ucid: content.authorId
+        profile: profile
+        notifyMode: "set"
+        params: options[index].params
+    }
+    JobSystem.QueueJob(m.top.jobQueue, Jobs.FetchSubscriptionStatusJob, input, JobSystem.CreateCallback())
 end function
 
 function ToggleSubscription() as void

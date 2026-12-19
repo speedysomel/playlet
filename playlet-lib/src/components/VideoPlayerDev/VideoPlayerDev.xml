@@ -161,7 +161,8 @@
                 vertFocusAnimationStyle="floatingFocus"
                 color="0xEBEBEBFF"
                 focusedColor="0x262626FF" />
-            <ScrollableText id="descriptionText" translation="[830,130]" width="420" height="540" color="0xEBEBEBFF" visible="false">
+            <Rectangle id="descCard" translation="[830,130]" width="420" height="540" color="0xEBEBEBFF" visible="false" />
+            <ScrollableText id="descriptionText" translation="[848,148]" width="384" height="504" color="0x262626FF" visible="false">
                 <Font role="font" uri="font:SystemFontFile" size="22" />
             </ScrollableText>
         </Group>

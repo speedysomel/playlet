@@ -46,6 +46,9 @@
         <Group translation="[260,479]">
             <VideoPlayerButton id="SubscribeButton" backgroundColor="0xFFFFFF30" text="Inscrever-se" />
         </Group>
+        <Group translation="[402,479]">
+            <VideoPlayerButton id="BellButton" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/bell.png" />
+        </Group>
         <Group translation="[548,479]">
             <VideoPlayerButton id="PreviousButton" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/player/previous.png" />
         </Group>
