@@ -541,12 +541,12 @@ namespace InnertubeService
 
     function ChatRunsText(runs as dynamic) as string
         text = ""
-        for each run in ValidArray(runs)
-            if IsAssociativeArray(run)
-                if run.text <> invalid
-                    text += ValidString(run.text)
-                else if IsAssociativeArray(run.emoji)
-                    shortcuts = ValidArray(run.emoji.shortcuts)
+        for each part in ValidArray(runs)
+            if IsAssociativeArray(part)
+                if part.text <> invalid
+                    text += ValidString(part.text)
+                else if IsAssociativeArray(part.emoji)
+                    shortcuts = ValidArray(part.emoji.shortcuts)
                     if shortcuts.Count() > 0
                         text += ValidString(shortcuts[0])
                     end if
