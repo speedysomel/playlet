@@ -93,8 +93,8 @@
                 </AppRoot>
             </Group>
 
-            <Clock />
             <VideoContainer id="VideoContainer" />
+            <Clock />
             <Group id="Notifications" />
 
             <!--  No render nodes -->

@@ -32,9 +32,34 @@ function ExecuteJob() as void
         return
     end if
 
+    UpdateLikeStore(input.videoId, input.action)
+
     ' only reflect the new state if the same video is still playing
     if input.player.content <> invalid and input.player.content.videoId = input.videoId
         input.buttonRow.liked = (input.action = "like")
         input.buttonRow.disliked = (input.action = "dislike")
     end if
+end function
+
+' Keep the like / dislike on the TV, so the button is right the next time the video opens
+function UpdateLikeStore(videoId as string, action as string) as void
+    section = CreateObject("roRegistrySection", "SomelLikes")
+    ids = section.Read("ids")
+    dis = section.Read("dis")
+    if ids = ""
+        ids = ","
+    end if
+    if dis = ""
+        dis = ","
+    end if
+    ids = ids.Replace("," + videoId + ",", ",")
+    dis = dis.Replace("," + videoId + ",", ",")
+    if action = "like"
+        ids += videoId + ","
+    else if action = "dislike"
+        dis += videoId + ","
+    end if
+    section.Write("ids", ids)
+    section.Write("dis", dis)
+    section.Flush()
 end function

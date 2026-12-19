@@ -13,6 +13,11 @@ import "pkg:/source/utils/Types.bs"
 @job("ShelfFeedJob")
 function ExecuteJob() as void
     input = JobGetInput()
+    if ValidBool(input.syncLikes)
+        SyncLikedVideos(input.profile)
+        JobSuccess()
+        return
+    end if
     contentNode = CreateObject("roSGNode", "ContentNode")
     service = new Invidious.InvidiousService(input.invidious)
     instance = service.GetInstance()
@@ -204,6 +209,35 @@ function AddHeader(contentNode as object, buttons as dynamic) as void
         tile.color = button.color
         tile.HDItemWidth = 250
     end for
+end function
+
+' Remember which videos the account liked (first page of the "Liked videos" list)
+function SyncLikedVideos(profile as object) as void
+    options = FeedAccount.Options(profile)
+    if options = invalid
+        return
+    end if
+    options.cancellation = JobGetCancellation()
+    result = InnertubeService.GetShelves("VLLL", options)
+    if result.error <> invalid
+        return
+    end if
+    ids = ","
+    for each shelf in ValidArray(result.shelves)
+        for each item in ValidArray(shelf.items)
+            if IsAssociativeArray(item) and ValidString(item.videoId) <> "" and ids.InStr("," + item.videoId + ",") < 0
+                ids += item.videoId + ","
+            end if
+        end for
+    end for
+    if Len(ids) > 20000
+        ids = Left(ids, Instr(19000, ids, ","))
+    end if
+    if Len(ids) > 1
+        section = CreateObject("roRegistrySection", "SomelLikes")
+        section.Write("ids", ids)
+        section.Flush()
+    end if
 end function
 
 function AddShelfRows(contentNode as object, browseId as string, options as object, instance as dynamic) as integer

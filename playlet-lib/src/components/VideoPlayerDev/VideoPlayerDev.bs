@@ -838,6 +838,15 @@ function ShowComments() as void
     m.settingsPage = "comments"
     m.commentsOpen = true
     m.commentsTitle.text = "Comentários"
+    m.liveMode = false
+    m.liveFallback = false
+    if ValidBool(content.liveNow)
+        StartLiveChat(content.videoId)
+        m.commentsPanel.visible = true
+        NodeSetFocus(m.commentsList, true)
+        AnimateVideo(true)
+        return
+    end if
     json = ""
     if m.textCache <> invalid
         json = ValidString(m.textCache["c" + content.videoId])
@@ -868,8 +877,93 @@ function OnCommentsLoaded() as void
     end if
     m.textCache["c" + m.commentsVideoId] = json
     if m.commentsOpen
-        FillComments(StringUtils.ParseJsonSafe(json), "")
+        parsed = StringUtils.ParseJsonSafe(json)
+        if IsAssociativeArray(parsed) and ValidString(parsed.error).InStr("desativados") >= 0 and not m.liveMode
+            ' no comments: it may be a live stream whose only discussion is the live chat
+            m.liveFallback = true
+            StartLiveChat(m.commentsVideoId)
+            return
+        end if
+        FillComments(parsed, "")
     end if
+end function
+
+' The live chat of a live video, polled while the panel is open
+function StartLiveChat(videoId as string) as void
+    m.liveMode = true
+    m.liveVideoId = videoId
+    m.liveToken = ""
+    m.liveMessages = []
+    m.commentsTitle.text = "Chat ao vivo"
+    FillComments(invalid, "Conectando ao chat ao vivo...")
+    if m.liveTimer = invalid
+        m.liveTimer = CreateObject("roSGNode", "Timer")
+        m.liveTimer.repeat = false
+        m.liveTimer.observeField("fire", "RequestLiveChat")
+    end if
+    RequestLiveChat()
+end function
+
+function RequestLiveChat() as void
+    if not m.liveMode or not m.commentsOpen
+        return
+    end if
+    m.liveHolder = CreateObject("roSGNode", "ContentNode")
+    m.liveHolder.addField("videoComments", "string", false)
+    m.liveHolder.observeFieldScoped("videoComments", "OnLiveChat")
+    input = { videoId: m.liveVideoId, content: m.liveHolder, liveChat: true, token: m.liveToken }
+    JobSystem.QueueJob(m.top.jobQueue, Jobs.DescriptionJob, input, JobSystem.CreateCallback())
+end function
+
+function OnLiveChat() as void
+    if m.liveHolder = invalid or not m.liveMode or not m.commentsOpen
+        return
+    end if
+    result = StringUtils.ParseJsonSafe(ValidString(m.liveHolder.videoComments))
+    if not IsAssociativeArray(result)
+        return
+    end if
+    if result.error <> invalid
+        if m.liveMessages.Count() = 0
+            message = ValidString(result.error)
+            if m.liveFallback
+                message = "Comentários desativados ou indisponíveis neste vídeo"
+            end if
+            FillComments(invalid, message)
+        else
+            m.liveTimer.duration = 8
+            m.liveTimer.control = "start"
+        end if
+        return
+    end if
+    firstBatch = m.liveToken = ""
+    m.liveToken = ValidString(result.next)
+    fresh = 0
+    for each message in ValidArray(result.comments)
+        m.liveMessages.push(message)
+        fresh += 1
+    end for
+    while m.liveMessages.Count() > 60
+        m.liveMessages.Delete(0)
+    end while
+    if fresh > 0
+        FillComments({ comments: m.liveMessages }, "")
+        m.commentsTitle.text = "Chat ao vivo"
+        m.commentsList.jumpToItem = m.liveMessages.Count() - 1
+    else if firstBatch
+        FillComments(invalid, "Chat conectado, aguardando mensagens...")
+    end if
+    seconds = 5.0
+    if result.wait <> invalid
+        seconds = Val(result.wait.ToStr()) / 1000
+    end if
+    if seconds < 2
+        seconds = 2
+    else if seconds > 10
+        seconds = 10
+    end if
+    m.liveTimer.duration = seconds
+    m.liveTimer.control = "start"
 end function
 
 ' OK on a comment that has replies: the replies take the list's place until Back
@@ -1091,6 +1185,9 @@ function VideoHeights() as object
 end function
 
 function Update4kBadge() as void
+    if m.top.content <> invalid
+        RememberBadges(ValidString(m.top.content.videoId), VideoHeights().offered.DoesExist("2160"), VideoHeights().hdr.Count() > 0)
+    end if
     if m.badgeHdr <> invalid
         m.badgeHdr.visible = VideoHeights().hdr.Count() > 0
     end if
@@ -1249,6 +1346,10 @@ function CloseSettings() as void
     end if
     if m.commentsOpen
         m.commentsOpen = false
+        m.liveMode = false
+        if m.liveTimer <> invalid
+            m.liveTimer.control = "stop"
+        end if
         m.commentsMode = "list"
         m.commentsPanel.visible = false
         NodeSetFocus(m.commentsList, false)
@@ -1478,6 +1579,66 @@ function ToggleRating(rating as string) as void
         buttonRow: m.buttonRow
     }
     JobSystem.QueueJob(m.top.jobQueue, Jobs.LikeJob, input, JobSystem.CreateCallback())
+end function
+
+' Videos the account liked are remembered on the TV (registry), so the like button starts in the right state
+function LoadLikeState(videoId as string) as void
+    if videoId = ""
+        return
+    end if
+    section = CreateObject("roRegistrySection", "SomelLikes")
+    if section.Read("ids").InStr("," + videoId + ",") >= 0
+        m.buttonRow.liked = true
+    else if section.Read("dis").InStr("," + videoId + ",") >= 0
+        m.buttonRow.disliked = true
+    end if
+end function
+
+' Refresh that memory from the account's "Liked videos" list, at most once every two hours
+function SyncLikedVideos() as void
+    profile = m.top.profilesService.currentProfile
+    if profile = invalid or profile.type <> "youtube"
+        return
+    end if
+    section = CreateObject("roRegistrySection", "SomelLikes")
+    now = CreateObject("roDateTime").AsSeconds()
+    last = Val(section.Read("syncAt"))
+    if last > 0 and now - last < 7200 and now >= last
+        return
+    end if
+    section.Write("syncAt", now.ToStr())
+    section.Flush()
+    JobSystem.QueueJob(m.top.jobQueue, Jobs.ShelfFeedJob, { syncLikes: true, profile: profile, invidious: m.top.invidious }, JobSystem.CreateCallback())
+end function
+
+' Remember that a video has 4K / HDR, so its card can show the badge in lists that do not say so (history)
+function RememberBadges(videoId as string, is4k as boolean, isHdr as boolean) as void
+    flag = ""
+    if is4k and isHdr
+        flag = "b"
+    else if is4k
+        flag = "4"
+    else if isHdr
+        flag = "h"
+    end if
+    if flag = "" or videoId = ""
+        return
+    end if
+    section = CreateObject("roRegistrySection", "SomelBadges")
+    all = section.Read("k")
+    if all = ""
+        all = ","
+    end if
+    if all.InStr("," + videoId + "|") >= 0
+        return
+    end if
+    all += videoId + "|" + flag + ","
+    if Len(all) > 6000
+        cut = Instr(1500, all, ",")
+        all = Mid(all, cut)
+    end if
+    section.Write("k", all)
+    section.Flush()
 end function
 
 ' Query whether the current channel is subscribed, once the video metadata is available.
@@ -2177,6 +2338,8 @@ function StartVideoContentJob(videoContentNode as object)
     m.top.content = videoContentNode
     m.buttonRow.liked = false
     m.buttonRow.disliked = false
+    LoadLikeState(ValidString(videoContentNode.videoId))
+    SyncLikedVideos()
     m.buttonRow.saved = false
     m.buttonRow.channelThumb = ""
     m.buttonRow.avatarFor = ""

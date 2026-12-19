@@ -32,6 +32,21 @@ function ExecuteJob() as void
         input.content.update({ videoComments: FormatJson(outcome) }, true)
         return
     end if
+    if ValidBool(input.liveChat)
+        outcome = { error: "Não foi possível carregar o chat ao vivo" }
+        try
+            found = InnertubeService.GetLiveChat(input.videoId, ValidString(input.token), JobGetCancellation())
+            if found.error <> invalid
+                outcome = { error: ValidString(found.error) }
+            else
+                outcome = found
+            end if
+        catch error
+            outcome = { error: "Não foi possível carregar o chat ao vivo: " + ValidString(error.message) }
+        end try
+        input.content.update({ videoComments: FormatJson(outcome) }, true)
+        return
+    end if
     if ValidBool(input.comments)
         outcome = { error: "Não foi possível carregar os comentários" }
         try

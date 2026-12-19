@@ -102,6 +102,17 @@ function OnKeyEvent(key as string, press as boolean) as boolean
         if VideoQueueUtils.ToggleVideoPictureInPicture(m.top.videoQueue)
             return true
         end if
+        ' a short press of * on a feed screen reloads its content
+        for each screenName in m.screens
+            feedScreen = m.screens[screenName]
+            if feedScreen.hasField("shelfBrowseId") and feedScreen.isInFocusChain()
+                feedRows = feedScreen.findNode("rowList")
+                if feedRows <> invalid
+                    feedRows.callFunc("Refresh", invalid)
+                    return true
+                end if
+            end if
+        end for
     end if
 
     if not press

@@ -67,6 +67,20 @@ function OnContentSet() as void
             isHdr = true
         end if
     end for
+    ' badges remembered from videos opened in the player (history lists do not carry them)
+    if not (is4k and isHdr) and ValidString(content.videoId) <> ""
+        remembered = CreateObject("roRegistrySection", "SomelBadges").Read("k")
+        index = remembered.InStr("," + content.videoId + "|")
+        if index >= 0
+            flag = Mid(remembered, index + 2 + Len(content.videoId) + 1, 1)
+            if flag = "4" or flag = "b"
+                is4k = true
+            end if
+            if flag = "h" or flag = "b"
+                isHdr = true
+            end if
+        end if
+    end if
     m.badge4k.visible = is4k
     m.badgeHdr.visible = isHdr
     if is4k

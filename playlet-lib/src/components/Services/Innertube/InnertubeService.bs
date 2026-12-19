@@ -466,6 +466,96 @@ namespace InnertubeService
         return result
     end function
 
+    ' One batch of the live chat of a live video. token is empty on the first call.
+    ' Returns { comments: [{ author, time, likes, replies, text, avatar }], next, wait } or { error }
+    function GetLiveChat(videoId as string, token as string, cancellation = invalid as object) as object
+        if token = ""
+            request = Innertube.CreateNextRequest({ "videoId": videoId })
+            request.Cancellation(cancellation)
+            response = request.Await()
+            if not response.IsSuccess()
+                return { error: response.ErrorMessage() }
+            end if
+            renderer = FindKey(response.Json(), "livechatrenderer", 0)
+            if not IsAssociativeArray(renderer)
+                return { error: "Este vídeo não tem chat ao vivo" }
+            end if
+            token = ValidString(FindKey(renderer, "continuation", 0))
+            if token = ""
+                return { error: "Chat ao vivo indisponível" }
+            end if
+        end if
+        payload = {
+            "context": Innertube.CreateContext(Innertube.ClientType.Web, CreateObject("roDeviceInfo"), {})
+            "continuation": token
+        }
+        chatRequest = HttpClient.Post("https://www.youtube.com/youtubei/v1/live_chat/get_live_chat?prettyPrint=false").JsonBody(payload)
+        chatRequest.Headers(Innertube.CreateHeaders(Innertube.ClientType.Web))
+        chatRequest.Cancellation(cancellation)
+        chatResponse = chatRequest.Await()
+        if not chatResponse.IsSuccess()
+            return { error: chatResponse.ErrorMessage() }
+        end if
+        live = ObjectUtils.Dig(chatResponse.Json(), ["continuationContents", "liveChatContinuation"])
+        if not IsAssociativeArray(live)
+            return { error: "Chat ao vivo indisponível" }
+        end if
+        result = { comments: [], next: token, wait: 5000 }
+        for each cont in ValidArray(live.continuations)
+            if IsAssociativeArray(cont)
+                for each key in cont
+                    data = cont[key]
+                    if IsAssociativeArray(data) and ValidString(data.continuation) <> ""
+                        result.next = data.continuation
+                        if data.timeoutMs <> invalid
+                            result.wait = Val(data.timeoutMs.ToStr())
+                        end if
+                    end if
+                end for
+            end if
+        end for
+        for each action in ValidArray(live.actions)
+            item = ObjectUtils.Dig(action, ["addChatItemAction", "item"])
+            if IsAssociativeArray(item)
+                for each kind in item
+                    r = item[kind]
+                    if IsAssociativeArray(r) and (kind = "liveChatTextMessageRenderer" or kind = "liveChatPaidMessageRenderer")
+                        text = ChatRunsText(ObjectUtils.Dig(r, ["message", "runs"]))
+                        if kind = "liveChatPaidMessageRenderer"
+                            text = "[" + ValidString(ObjectUtils.Dig(r, ["purchaseAmountText", "simpleText"])) + "] " + text
+                        end if
+                        result.comments.push({
+                            author: ValidString(ObjectUtils.Dig(r, ["authorName", "simpleText"]))
+                            time: ""
+                            likes: ""
+                            replies: ""
+                            text: text
+                            avatar: CommentAvatar(ObjectUtils.Dig(r, ["authorPhoto", "thumbnails"]))
+                        })
+                    end if
+                end for
+            end if
+        end for
+        return result
+    end function
+
+    function ChatRunsText(runs as dynamic) as string
+        text = ""
+        for each run in ValidArray(runs)
+            if IsAssociativeArray(run)
+                if run.text <> invalid
+                    text += ValidString(run.text)
+                else if IsAssociativeArray(run.emoji)
+                    shortcuts = ValidArray(run.emoji.shortcuts)
+                    if shortcuts.Count() > 0
+                        text += ValidString(shortcuts[0])
+                    end if
+                end if
+            end if
+        end for
+        return text
+    end function
+
     function FindCommentsToken(node as dynamic, depth as integer) as string
         if depth > 40
             return ""
