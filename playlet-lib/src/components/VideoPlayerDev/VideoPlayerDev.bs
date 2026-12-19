@@ -496,6 +496,23 @@ function OnKeyEvent(key as string, press as boolean) as boolean
         return true
     end if
 
+    ' colour buttons: red = channel, green = save, yellow = like, blue = comments / live chat
+    colorKey = LCase(key)
+    if colorKey = "red" or colorKey = "green" or colorKey = "yellow" or colorKey = "blue"
+        if press
+            if colorKey = "red"
+                OpenCurrentChannel()
+            else if colorKey = "green"
+                ToggleSaved()
+            else if colorKey = "yellow"
+                ToggleRating("like")
+            else
+                ShowComments()
+            end if
+        end if
+        return true
+    end if
+
     ' while the recommended row holds focus, only Back/Up (leave) and Play act on the player
     if m.recommendedFocused
         if press and (key = RemoteKeys.Back or key = RemoteKeys.Up)

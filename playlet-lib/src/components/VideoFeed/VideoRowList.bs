@@ -476,7 +476,45 @@ function OnRealRowItemSelected()
     LongPressHandler(RemoteKeys.Ok, true)
 end function
 
+' Colour buttons: red = open the channel, green = watch later, yellow = add to queue, blue = reload
+function HandleColorKey(colorKey as string) as void
+    if colorKey = "blue"
+        Refresh(invalid)
+        return
+    end if
+    index = m.top.rowItemFocused
+    content = m.top.content
+    if content = invalid or not IsArray(index) or index.count() <> 2
+        return
+    end if
+    if index[0] < 0 or index[0] >= content.GetChildCount()
+        return
+    end if
+    row = content.GetChild(index[0])
+    if index[1] < 0 or index[1] >= row.GetChildCount()
+        return
+    end if
+    rowItem = row.GetChild(index[1])
+    if rowItem.type <> "video"
+        return
+    end if
+    if colorKey = "red"
+        OpenVideoChannel(rowItem)
+    else if colorKey = "green"
+        AddToWatchLater(rowItem)
+    else if colorKey = "yellow"
+        m.videoQueue.callFunc("FuncAddToQueueVideo", rowItem)
+    end if
+end function
+
 function OnKeyEvent(key as string, press as boolean) as boolean
+    colorKey = LCase(key)
+    if colorKey = "red" or colorKey = "green" or colorKey = "yellow" or colorKey = "blue"
+        if press
+            HandleColorKey(colorKey)
+        end if
+        return true
+    end if
     ' This OnKeyEvent should not handle OK/true, because that will block rowItemSelected from firing
     ' Do not pass OK/true to LongPressHandler, since we did that in OnRealRowItemSelected
     if not (key = RemoteKeys.Ok and press)
