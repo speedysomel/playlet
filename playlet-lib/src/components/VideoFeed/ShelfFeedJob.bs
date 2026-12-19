@@ -89,7 +89,11 @@ function ExecuteJob() as void
     refreshRow.createChild("ActionContentNode").title = "Atualizar"
 
     if input.browseId = "FEwhat_to_watch"
-        input.node.shelfContinuation = ValidString(m.shelfToken)
+        shelfToken = ValidString(m.shelfToken)
+        if shelfToken = "" and rows > 0
+            shelfToken = "again"
+        end if
+        input.node.shelfContinuation = shelfToken
     end if
     input.node.content = contentNode
     JobSuccess()
