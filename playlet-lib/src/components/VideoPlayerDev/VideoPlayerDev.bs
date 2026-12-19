@@ -899,7 +899,7 @@ function StartLiveChat(videoId as string) as void
     if m.liveTimer = invalid
         m.liveTimer = CreateObject("roSGNode", "Timer")
         m.liveTimer.repeat = false
-        m.liveTimer.observeField("fire", "RequestLiveChat")
+        m.liveTimer.observeField("fire", FuncName(RequestLiveChat))
     end if
     RequestLiveChat()
 end function
@@ -910,7 +910,7 @@ function RequestLiveChat() as void
     end if
     m.liveHolder = CreateObject("roSGNode", "ContentNode")
     m.liveHolder.addField("videoComments", "string", false)
-    m.liveHolder.observeFieldScoped("videoComments", "OnLiveChat")
+    m.liveHolder.observeFieldScoped("videoComments", FuncName(OnLiveChat))
     input = { videoId: m.liveVideoId, content: m.liveHolder, liveChat: true, token: m.liveToken }
     JobSystem.QueueJob(m.top.jobQueue, Jobs.DescriptionJob, input, JobSystem.CreateCallback())
 end function
