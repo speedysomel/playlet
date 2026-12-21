@@ -23,19 +23,26 @@ namespace ChannelRows
             if CancellationUtils.IsCancelled(cancellation)
                 exit for
             end if
-            request = Innertube.CreateBrowseRequest(channelId, Innertube.ClientType.Web, { params: entry.params })
-            request.Cancellation(cancellation)
-            request.NoCache()
-            response = request.Await()
-            if not response.IsSuccess()
-                continue for
+            channel = invalid
+            if entry.tab = "videos" and channelId.StartsWith("UC")
+                ' the uploads playlist is always newest first, unlike the tab, which can skip or reorder videos
+                channel = UploadsPage(channelId, cancellation)
             end if
-            data = response.Json()
-            ' a channel without this tab gets its front page back
-            if SelectedTab(data) <> entry.tab
-                continue for
+            if channel = invalid
+                request = Innertube.CreateBrowseRequest(channelId, Innertube.ClientType.Web, { params: entry.params })
+                request.Cancellation(cancellation)
+                request.NoCache()
+                response = request.Await()
+                if not response.IsSuccess()
+                    continue for
+                end if
+                data = response.Json()
+                ' a channel without this tab gets its front page back
+                if SelectedTab(data) <> entry.tab
+                    continue for
+                end if
+                channel = Innertube.ParseChannelPageResponseData(channelId, data, request)
             end if
-            channel = Innertube.ParseChannelPageResponseData(channelId, data, request)
             items = ValidArray(channel.items)
             for each item in items
                 if ValidString(item.author) = ""
@@ -54,6 +61,26 @@ namespace ChannelRows
             count += 1
         end for
         return count
+    end function
+
+    ' First page of the channel's uploads playlist, or invalid when it cannot be read
+    function UploadsPage(channelId as string, cancellation as object) as dynamic
+        try
+            request = Innertube.CreateBrowseRequest("VLUU" + channelId.Mid(2), Innertube.ClientType.Web)
+            request.Cancellation(cancellation)
+            request.NoCache()
+            response = request.Await()
+            if not response.IsSuccess()
+                return invalid
+            end if
+            result = InnertubeService.HarvestData(response.Json(), request, false)
+            if ValidArray(result.items).Count() = 0
+                return invalid
+            end if
+            return { items: result.items, continuation: ValidString(result.continuation), author: "" }
+        catch error
+            return invalid
+        end try
     end function
 
     ' The sections the creator arranged on the channel's front page, in their order

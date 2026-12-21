@@ -2,4 +2,61 @@ function Init()
     m.top.useHomeLayout = false
     m.top.shelfBrowseId = "shorts"
     m.top.feedFile = "libpkg:/config/shorts_layout.yaml"
+
+    ' like YouTube: opening the tab starts the first Short at once (vertical player), Next / Previous swipe
+    m.shortsArmed = false
+    m.shortsTries = 0
+    m.shortsTimer = CreateObject("roSGNode", "Timer")
+    m.shortsTimer.duration = 1
+    m.shortsTimer.repeat = true
+    m.shortsTimer.observeField("fire", "OnShortsTick")
+    m.top.observeField("visible", "OnShortsVisible")
+end function
+
+function OnShortsVisible() as void
+    if m.top.visible
+        m.shortsArmed = true
+        m.shortsTries = 0
+        m.shortsTimer.control = "start"
+    else
+        m.shortsArmed = false
+        m.shortsTimer.control = "stop"
+    end if
+end function
+
+function OnShortsTick() as void
+    m.shortsTries += 1
+    if not m.shortsArmed or m.shortsTries > 40
+        m.shortsTimer.control = "stop"
+        return
+    end if
+    content = m.rowList.content
+    if content = invalid
+        return
+    end if
+    nodes = []
+    for r = 0 to content.getChildCount() - 1
+        row = content.getChild(r)
+        for v = 0 to row.getChildCount() - 1
+            item = row.getChild(v)
+            if item.type = "video"
+                if item.videoId <> invalid
+                    if item.videoId <> ""
+                        nodes.push(item.clone(false))
+                    end if
+                end if
+            end if
+        end for
+    end for
+    if nodes.Count() = 0
+        return
+    end if
+    m.shortsArmed = false
+    m.shortsTimer.control = "stop"
+    queue = m.rowList.videoQueue
+    if queue = invalid
+        return
+    end if
+    queue.setQueueAndIndex = { videoNodes: nodes, index: 0 }
+    queue.play = true
 end function

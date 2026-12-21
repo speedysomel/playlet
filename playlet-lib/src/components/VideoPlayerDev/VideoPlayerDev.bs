@@ -1533,7 +1533,7 @@ function SyncPlayerDetails() as void
     if content = invalid
         return
     end if
-    m.buttonRow.channelThumb = ValidString(content.channelThumb)
+    m.buttonRow.channelThumb = InnertubeService.SmallAvatarUrl(ValidString(content.channelThumb))
     authorId = ValidString(content.authorId)
     m.buttonRow.avatarFor = authorId
     if ValidString(content.channelThumb) = "" and authorId <> ""

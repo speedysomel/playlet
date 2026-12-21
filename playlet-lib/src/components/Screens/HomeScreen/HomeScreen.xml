@@ -28,5 +28,7 @@
             variableWidthItems="true"
             focusBitmapUri="pkg:/images/focus-glow-padding-30.$$RES$$.9.png"
         />
+        <Rectangle id="colorHintBg" color="#1A1A1A" opacity="0.72" translation="[0,684]" width="1280" height="36" />
+        <Label id="colorHint" color="#EBEBEB" translation="[90,690]" width="1100" height="26" text="Vermelho: abrir canal     Verde: assistir mais tarde     Amarelo: adicionar à fila     Azul: recarregar" />
     </children>
 </component>

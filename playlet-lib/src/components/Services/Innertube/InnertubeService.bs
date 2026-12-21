@@ -885,7 +885,18 @@ namespace InnertubeService
         if result.StartsWith("//")
             result = "https:" + result
         end if
-        return result
+        return SmallAvatarUrl(result)
+    end function
+
+    ' Channel pictures come at 900 px or more; the player bar shows 34 px, so ask for a small one
+    function SmallAvatarUrl(url as string) as string
+        if url.InStr("googleusercontent.com") >= 0 or url.InStr("ggpht.com") >= 0
+            regex = CreateObject("roRegex", "=s[0-9]+", "")
+            if regex.IsMatch(url)
+                return regex.Replace(url, "=s96")
+            end if
+        end if
+        return url
     end function
 
     function GetChannelAvatar(channelId as string, cancellation = invalid as object) as string
