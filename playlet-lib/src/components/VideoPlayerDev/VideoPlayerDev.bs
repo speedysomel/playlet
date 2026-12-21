@@ -1527,13 +1527,24 @@ function OnStrayOk() as void
     OnKeyEvent(RemoteKeys.Ok, false)
 end function
 
+' Channel pictures come at 900 px or more; the bar shows 34 px
+function SmallAvatar(url as string) as string
+    if url.InStr("googleusercontent.com") >= 0 or url.InStr("ggpht.com") >= 0
+        regex = CreateObject("roRegex", "=s[0-9]+", "")
+        if regex.IsMatch(url)
+            return regex.Replace(url, "=s96")
+        end if
+    end if
+    return url
+end function
+
 ' Fill the row once, and refresh the per-video button states.
 function SyncPlayerDetails() as void
     content = m.top.content
     if content = invalid
         return
     end if
-    m.buttonRow.channelThumb = InnertubeService.SmallAvatarUrl(ValidString(content.channelThumb))
+    m.buttonRow.channelThumb = SmallAvatar(ValidString(content.channelThumb))
     authorId = ValidString(content.authorId)
     m.buttonRow.avatarFor = authorId
     if ValidString(content.channelThumb) = "" and authorId <> ""
