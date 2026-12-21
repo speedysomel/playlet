@@ -9,8 +9,8 @@ function Init()
     m.shortsTimer = CreateObject("roSGNode", "Timer")
     m.shortsTimer.duration = 1
     m.shortsTimer.repeat = true
-    m.shortsTimer.observeField("fire", "OnShortsTick")
-    m.top.observeField("visible", "OnShortsVisible")
+    m.shortsTimer.observeField("fire", FuncName(OnShortsTick))
+    m.top.observeField("visible", FuncName(OnShortsVisible))
 end function
 
 function OnShortsVisible() as void
