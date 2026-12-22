@@ -88,6 +88,9 @@ function Initialize()
     m.commentsList = m.top.findNode("commentsList")
     m.commentsOpen = false
     m.commentsMode = "list"
+    m.shortsMode = false
+    m.shortsFocus = 0
+    m.liveMessages = []
     m.commentsList.observeField("itemSelected", FuncName(OnCommentSelected))
     m.animTimer = CreateObject("roSGNode", "Timer")
     m.animTimer.duration = 0.03
@@ -122,6 +125,9 @@ function Initialize()
     m.spinner = m.top.findNode("spinner")
     m.largePause = m.top.findNode("largePause")
     m.buttonRow = m.top.findNode("buttonRow")
+    m.buttonRow.observeField("liked", FuncName(RefreshShortsPanel))
+    m.buttonRow.observeField("channelThumb", FuncName(RefreshShortsPanel))
+    m.buttonRow.observeField("isSubscribed", FuncName(RefreshShortsPanel))
     m.fullScreenHint = m.top.findNode("fullScreenHint")
 
     m.autoHide = m.top.findNode("autoHide")
@@ -487,7 +493,7 @@ function OnKeyEvent(key as string, press as boolean) as boolean
         if press and (key = RemoteKeys.Back or key = RemoteKeys.Left)
             if m.settingsPage = "comments" and m.commentsMode = "replies"
                 CloseReplies()
-            else if m.settingsPage = "main" or m.settingsPage = "description" or m.settingsPage = "comments"
+            else if m.settingsPage = "main" or m.settingsPage = "description" or m.settingsPage = "comments" or m.settingsPage = "shortsmenu"
                 CloseSettings()
             else
                 ShowSettingsPage("main")
@@ -511,6 +517,10 @@ function OnKeyEvent(key as string, press as boolean) as boolean
             end if
         end if
         return true
+    end if
+
+    if m.shortsMode = true
+        return ShortsKey(key, press)
     end if
 
     ' while the recommended row holds focus, only Back/Up (leave) and Play act on the player
@@ -850,18 +860,19 @@ function ShowComments() as void
         return
     end if
     CloseSettings()
+    if ValidBool(content.liveNow)
+        ToggleLiveChat()
+        return
+    end if
     m.autoHide.control = "stop"
     HideChromeNow()
     m.settingsPage = "comments"
     m.commentsOpen = true
     m.commentsTitle.text = "Comentários"
-    m.liveMode = false
-    m.liveFallback = false
     if ValidBool(content.liveNow)
-        StartLiveChat(content.videoId)
-        m.commentsPanel.visible = true
-        NodeSetFocus(m.commentsList, true)
-        AnimateVideo(true)
+        m.settingsPage = ""
+        m.commentsOpen = false
+        ToggleLiveChat()
         return
     end if
     json = ""
@@ -897,7 +908,7 @@ function OnCommentsLoaded() as void
         parsed = StringUtils.ParseJsonSafe(json)
         if IsAssociativeArray(parsed) and ValidString(parsed.error).InStr("desativados") >= 0 and not m.liveMode
             ' no comments: it may be a live stream whose only discussion is the live chat
-            m.liveFallback = true
+            CloseSettings()
             StartLiveChat(m.commentsVideoId)
             return
         end if
@@ -905,24 +916,79 @@ function OnCommentsLoaded() as void
     end if
 end function
 
-' The live chat of a live video, polled while the panel is open
+' The live chat of a live video: a pop-up in the corner, polled while the video plays
 function StartLiveChat(videoId as string) as void
     m.liveMode = true
+    m.chatOn = true
     m.liveVideoId = videoId
     m.liveToken = ""
     m.liveMessages = []
-    m.commentsTitle.text = "Chat ao vivo"
-    FillComments(invalid, "Conectando ao chat ao vivo...")
     if m.liveTimer = invalid
         m.liveTimer = CreateObject("roSGNode", "Timer")
         m.liveTimer.repeat = false
         m.liveTimer.observeField("fire", FuncName(RequestLiveChat))
     end if
+    RenderLiveChat()
     RequestLiveChat()
 end function
 
+function StopLiveChat() as void
+    m.liveMode = false
+    m.chatOn = false
+    m.liveMessages = []
+    if m.liveTimer <> invalid
+        m.liveTimer.control = "stop"
+    end if
+    RenderLiveChat()
+end function
+
+function ToggleLiveChat() as void
+    content = m.top.content
+    if content = invalid
+        return
+    end if
+    if m.chatOn = true
+        StopLiveChat()
+    else
+        StartLiveChat(ValidString(content.videoId))
+    end if
+end function
+
+function RenderLiveChat() as void
+    if m.liveChat = invalid
+        m.liveChat = m.top.findNode("liveChat")
+    end if
+    if m.liveChat = invalid
+        return
+    end if
+    visible = m.chatOn = true and m.liveMessages <> invalid and m.liveMessages.Count() > 0
+    m.liveChat.visible = visible
+    total = m.liveMessages.Count()
+    shown = total
+    if shown > 5
+        shown = 5
+    end if
+    for slot = 0 to 4
+        card = m.liveChat.findNode("lc" + slot.ToStr())
+        if card = invalid
+            continue for
+        end if
+        k = slot - (5 - shown)
+        if k < 0
+            card.visible = false
+        else
+            message = m.liveMessages[total - shown + k]
+            card.findNode("lcAuthor").text = ValidString(message.author)
+            card.findNode("lcText").text = ValidString(message.text)
+            avatar = card.findNode("lcAvatar")
+            avatar.uri = ValidString(message.avatar)
+            card.visible = true
+        end if
+    end for
+end function
+
 function RequestLiveChat() as void
-    if not m.liveMode or not m.commentsOpen
+    if not m.liveMode or m.chatOn <> true
         return
     end if
     m.liveHolder = CreateObject("roSGNode", "ContentNode")
@@ -933,7 +999,7 @@ function RequestLiveChat() as void
 end function
 
 function OnLiveChat() as void
-    if m.liveHolder = invalid or not m.liveMode or not m.commentsOpen
+    if m.liveHolder = invalid or not m.liveMode or m.chatOn <> true
         return
     end if
     result = StringUtils.ParseJsonSafe(ValidString(m.liveHolder.videoComments))
@@ -941,35 +1007,18 @@ function OnLiveChat() as void
         return
     end if
     if result.error <> invalid
-        if m.liveMessages.Count() = 0
-            message = ValidString(result.error)
-            if m.liveFallback
-                message = "Comentários desativados ou indisponíveis neste vídeo"
-            end if
-            FillComments(invalid, message)
-        else
-            m.liveTimer.duration = 8
-            m.liveTimer.control = "start"
-        end if
+        m.liveTimer.duration = 8
+        m.liveTimer.control = "start"
         return
     end if
-    firstBatch = m.liveToken = ""
     m.liveToken = ValidString(result.next)
-    fresh = 0
     for each message in ValidArray(result.comments)
         m.liveMessages.push(message)
-        fresh += 1
     end for
-    while m.liveMessages.Count() > 60
+    while m.liveMessages.Count() > 30
         m.liveMessages.Delete(0)
     end while
-    if fresh > 0
-        FillComments({ comments: m.liveMessages }, "")
-        m.commentsTitle.text = "Chat ao vivo"
-        m.commentsList.jumpToItem = m.liveMessages.Count() - 1
-    else if firstBatch
-        FillComments(invalid, "Chat conectado, aguardando mensagens...")
-    end if
+    RenderLiveChat()
     seconds = 5.0
     if result.wait <> invalid
         seconds = Val(result.wait.ToStr()) / 1000
@@ -1063,6 +1112,9 @@ end function
 
 ' The video moves aside (shrink = true) or back to its place, in a few steps
 function AnimateVideo(shrink as boolean) as void
+    if m.shortsMode = true
+        return
+    end if
     full = m.top.maxRect
     if shrink
         m.animTo = { x: 40, y: 165, w: 576, h: 324 }
@@ -1271,6 +1323,19 @@ function SettingsPage(page as string) as object
         return { title: title, entries: entries }
     end if
 
+    if page = "shortsmenu"
+        title = "Mais opções"
+        saveLabel = "Salvar em Assistir mais tarde"
+        if m.buttonRow.saved = true
+            saveLabel = "Remover de Assistir mais tarde"
+        end if
+        entries.push({ label: saveLabel, kind: "save" })
+        entries.push({ label: "Legendas", kind: "page", value: "captions" })
+        entries.push({ label: "Não tenho interesse", kind: "notinterested" })
+        entries.push({ label: "Fechar", kind: "close" })
+        return { title: title, entries: entries }
+    end if
+
     if page = "quality"
         title = "Qualidade"
         entries.push({ label: QualityLabel("auto"), kind: "quality", value: "auto" })
@@ -1363,10 +1428,6 @@ function CloseSettings() as void
     end if
     if m.commentsOpen
         m.commentsOpen = false
-        m.liveMode = false
-        if m.liveTimer <> invalid
-            m.liveTimer.control = "stop"
-        end if
         m.commentsMode = "list"
         m.commentsPanel.visible = false
         NodeSetFocus(m.commentsList, false)
@@ -1400,6 +1461,13 @@ function OnSettingsSelected() as void
         return
     else if entry.kind = "close"
         CloseSettings()
+        return
+    else if entry.kind = "save"
+        CloseSettings()
+        ToggleSaved()
+        return
+    else if entry.kind = "notinterested"
+        ShortNotInterested()
         return
     else if entry.kind = "chapter"
         CloseSettings()
@@ -1840,7 +1908,7 @@ end function
 ' coming up) must not restart the animation — it just refreshes the bar + re-arms auto-hide.
 function ShowChrome(instant = false as boolean) as void
     ' no chrome at all while minimized.
-    if not m.container.fullscreen
+    if not m.container.fullscreen or m.shortsMode = true
         return
     end if
     ' no chrome before the first frame either: the loading overlay (title + spinner) owns the screen, and the
@@ -2237,6 +2305,16 @@ function OnFullScreenChange() as void
         HideChromeNow()
         m.spinner.mode = SpinMode.Off
         m.largePause.cancel = true
+        ExitShortsMode()
+    else if m.top.content <> invalid and ValidBool(m.top.content.isShort)
+        if m.shortsTimer = invalid
+            m.shortsTimer = CreateObject("roSGNode", "Timer")
+            m.shortsTimer.duration = 0.7
+            m.shortsTimer.repeat = false
+            m.shortsTimer.observeField("fire", FuncName(ApplyShortsMode))
+        end if
+        m.shortsTimer.control = "stop"
+        m.shortsTimer.control = "start"
     end if
     ' reverse the minimize interpolators so the SAME anim grows back on restore.
     for each id in ["widthInterpolator", "heightInterpolator", "translationInterpolator"]
@@ -2364,6 +2442,11 @@ function StartVideoContentJob(videoContentNode as object)
     end if
 
     m.top.content = videoContentNode
+    ApplyShortsMode()
+    StopLiveChat()
+    if ValidBool(videoContentNode.liveNow)
+        StartLiveChat(ValidString(videoContentNode.videoId))
+    end if
     m.buttonRow.liked = false
     m.buttonRow.disliked = false
     LoadLikeState(ValidString(videoContentNode.videoId))
@@ -2747,6 +2830,8 @@ function OnClose() as void
         return
     end if
     m.onCloseCalled = true
+    StopLiveChat()
+    ExitShortsMode()
     m.settingsPage = ""
     m.top.previousPlayer = invalid
     m.playbackTelemetry.SendSummary()
@@ -2826,4 +2911,222 @@ function OnClose() as void
     end try
 
     m.top.content = invalid
+end function
+
+'===============================================================================
+' SHORTS MODE: portrait video on the left, the info / actions panel on the right
+'===============================================================================
+function ApplyShortsMode() as void
+    content = m.top.content
+    wanted = content <> invalid and ValidBool(content.isShort)
+    if wanted and m.container.fullscreen
+        if m.shortsMode <> true
+            m.shortsMode = true
+            m.shortsFocus = 0
+            stack = m.top.getScene().findNode("Stack")
+            if stack <> invalid
+                stack.visible = false
+            end if
+        end if
+        m.top.translation = [110, 40]
+        m.top.width = 360
+        m.top.height = 640
+        m.settingsPanel.translation = [-110, -40]
+        m.commentsPanel.translation = [570, -40]
+        panel = m.top.findNode("shortsPanel")
+        if panel <> invalid
+            panel.visible = true
+        end if
+        HideChromeNow()
+        RefreshShortsPanel()
+    else
+        ExitShortsMode()
+    end if
+end function
+
+function ExitShortsMode() as void
+    panel = m.top.findNode("shortsPanel")
+    if panel <> invalid
+        panel.visible = false
+    end if
+    if m.shortsMode <> true
+        return
+    end if
+    m.shortsMode = false
+    m.settingsPanel.translation = [0, 0]
+    m.commentsPanel.translation = [680, 0]
+    stack = m.top.getScene().findNode("Stack")
+    if stack <> invalid
+        stack.visible = true
+    end if
+    full = m.top.maxRect
+    if m.container.fullscreen and full <> invalid
+        m.top.translation = [full.x, full.y]
+        m.top.width = full.width
+        m.top.height = full.height
+    end if
+end function
+
+function SetShortsBox(id as string, focused as boolean) as void
+    box = m.top.findNode(id)
+    if box = invalid
+        return
+    end if
+    if focused
+        box.color = "0x5468D4FF"
+    else
+        box.color = "0x2E2E2EFF"
+    end if
+    label = box.getChild(box.getChildCount() - 1)
+    if label <> invalid and label.subtype() = "Label"
+        if focused
+            label.color = "0xF2F2F2FF"
+        else
+            label.color = "0xEBEBEBFF"
+        end if
+    end if
+end function
+
+function RefreshShortsPanel() as void
+    content = m.top.content
+    if content = invalid or m.shortsMode <> true
+        return
+    end if
+    f = m.shortsFocus
+    m.top.findNode("shTitleText").text = ValidString(content.title)
+    m.top.findNode("shAuthorText").text = ValidString(content._author)
+    avatar = m.top.findNode("shAvatar")
+    avatar.uri = ValidString(m.buttonRow.channelThumb)
+    SetShortsBox("shTitleBox", f = 1)
+    SetShortsBox("shChannelBox", f = 2)
+    subscribed = m.buttonRow.isSubscribed = true
+    subBox = m.top.findNode("shSubBox")
+    subLabel = m.top.findNode("shSubText")
+    bellBox = m.top.findNode("shBellBox")
+    if subscribed
+        subLabel.text = "Inscrito"
+        subBox.color = "0x2E2E2EFF"
+        subLabel.color = "0xEBEBEBFF"
+        bellBox.visible = true
+        SetShortsBox("shBellBox", f = 7)
+    else
+        subLabel.text = "Inscrever-se"
+        bellBox.visible = false
+        if f = 3
+            subBox.color = "0x5468D4FF"
+            subLabel.color = "0xF2F2F2FF"
+        else
+            subBox.color = "0xC4C4C4FF"
+            subLabel.color = "0x262626FF"
+        end if
+    end if
+    if subscribed
+        subLabel.color = "0xEBEBEBFF"
+        if f = 3
+            subBox.color = "0x5468D4FF"
+        end if
+    end if
+    likeIcon = m.top.findNode("shLikeIcon")
+    if m.buttonRow.liked = true
+        likeIcon.uri = "pkg:/images/icons/player/liked.png"
+    else
+        likeIcon.uri = "pkg:/images/icons/player/like.png"
+    end if
+    SetShortsBox("shLikeBox", f = 4)
+    SetShortsBox("shCommentsBox", f = 5)
+    SetShortsBox("shMenuBox", f = 6)
+    m.top.findNode("shVideoRing").visible = f = 0
+end function
+
+function ShortsKey(key as string, press as boolean) as boolean
+    if not press
+        return true
+    end if
+    f = m.shortsFocus
+    if f = 0
+        if key = "up"
+            m.videoQueue.previous = true
+        else if key = "down"
+            m.videoQueue.next = true
+        else if key = "right"
+            m.shortsFocus = 1
+        else if key = "OK"
+            OnPlayPress()
+        else if key = "back"
+            ClosePlayer()
+        else
+            return false
+        end if
+    else
+        if key = "back"
+            m.shortsFocus = 0
+        else if key = "left"
+            if f = 7
+                m.shortsFocus = 3
+            else if f = 5
+                m.shortsFocus = 4
+            else if f = 6
+                m.shortsFocus = 5
+            else
+                m.shortsFocus = 0
+            end if
+        else if key = "right"
+            if f = 3 and m.buttonRow.isSubscribed = true
+                m.shortsFocus = 7
+            else if f = 4
+                m.shortsFocus = 5
+            else if f = 5
+                m.shortsFocus = 6
+            end if
+        else if key = "up"
+            if f = 7
+                m.shortsFocus = 2
+            else if f >= 4
+                m.shortsFocus = 3
+            else if f > 1
+                m.shortsFocus = f - 1
+            end if
+        else if key = "down"
+            if f = 7
+                m.shortsFocus = 4
+            else if f < 3
+                m.shortsFocus = f + 1
+            else if f = 3
+                m.shortsFocus = 4
+            end if
+        else if key = "OK"
+            if f = 1
+                ShowDescription()
+            else if f = 2
+                OpenCurrentChannel()
+            else if f = 3
+                ToggleSubscription()
+            else if f = 7
+                OpenPlayerBell()
+            else if f = 4
+                ToggleRating("like")
+            else if f = 5
+                ShowComments()
+            else if f = 6
+                ShowSettingsPage("shortsmenu")
+            end if
+        end if
+    end if
+    RefreshShortsPanel()
+    return true
+end function
+
+function ShortNotInterested() as void
+    content = m.top.content
+    if content = invalid
+        return
+    end if
+    section = CreateObject("roRegistrySection", "SomelHidden")
+    section.Write("v" + ValidString(content.videoId), "1")
+    if ValidString(content.authorId) <> ""
+        section.Write("c" + ValidString(content.authorId), "1")
+    end if
+    section.Flush()
+    CloseSettings()
+    m.videoQueue.next = true
 end function

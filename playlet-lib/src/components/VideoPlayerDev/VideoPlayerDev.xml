@@ -174,6 +174,71 @@
             </ScrollableText>
         </Group>
 
+        <!-- live chat pop-up, lower right, newest at the bottom -->
+        <Group id="liveChat" translation="[860,250]" visible="false">
+            <Group id="lc0" translation="[0,0]" visible="false">
+                <Rectangle width="400" height="76" color="0x1A1A1AC8" />
+                <Poster id="lcAvatar" translation="[10,10]" width="32" height="32" loadDisplayMode="scaleToFit" />
+                <Label id="lcAuthor" translation="[54,6]" width="336" color="0x9DB8FFFF" font="font:SmallestSystemFont" />
+                <Label id="lcText" translation="[54,28]" width="336" height="44" wrap="true" maxLines="2" color="0xEBEBEBFF" font="font:SmallestSystemFont" />
+            </Group>
+            <Group id="lc1" translation="[0,84]" visible="false">
+                <Rectangle width="400" height="76" color="0x1A1A1AC8" />
+                <Poster id="lcAvatar" translation="[10,10]" width="32" height="32" loadDisplayMode="scaleToFit" />
+                <Label id="lcAuthor" translation="[54,6]" width="336" color="0x9DB8FFFF" font="font:SmallestSystemFont" />
+                <Label id="lcText" translation="[54,28]" width="336" height="44" wrap="true" maxLines="2" color="0xEBEBEBFF" font="font:SmallestSystemFont" />
+            </Group>
+            <Group id="lc2" translation="[0,168]" visible="false">
+                <Rectangle width="400" height="76" color="0x1A1A1AC8" />
+                <Poster id="lcAvatar" translation="[10,10]" width="32" height="32" loadDisplayMode="scaleToFit" />
+                <Label id="lcAuthor" translation="[54,6]" width="336" color="0x9DB8FFFF" font="font:SmallestSystemFont" />
+                <Label id="lcText" translation="[54,28]" width="336" height="44" wrap="true" maxLines="2" color="0xEBEBEBFF" font="font:SmallestSystemFont" />
+            </Group>
+            <Group id="lc3" translation="[0,252]" visible="false">
+                <Rectangle width="400" height="76" color="0x1A1A1AC8" />
+                <Poster id="lcAvatar" translation="[10,10]" width="32" height="32" loadDisplayMode="scaleToFit" />
+                <Label id="lcAuthor" translation="[54,6]" width="336" color="0x9DB8FFFF" font="font:SmallestSystemFont" />
+                <Label id="lcText" translation="[54,28]" width="336" height="44" wrap="true" maxLines="2" color="0xEBEBEBFF" font="font:SmallestSystemFont" />
+            </Group>
+            <Group id="lc4" translation="[0,336]" visible="false">
+                <Rectangle width="400" height="76" color="0x1A1A1AC8" />
+                <Poster id="lcAvatar" translation="[10,10]" width="32" height="32" loadDisplayMode="scaleToFit" />
+                <Label id="lcAuthor" translation="[54,6]" width="336" color="0x9DB8FFFF" font="font:SmallestSystemFont" />
+                <Label id="lcText" translation="[54,28]" width="336" height="44" wrap="true" maxLines="2" color="0xEBEBEBFF" font="font:SmallestSystemFont" />
+            </Group>
+        </Group>
+
+        <!-- shorts mode: info and actions beside the portrait video (positions relative to the video at 110,40) -->
+        <Group id="shortsPanel" visible="false" translation="[390,0]">
+            <Rectangle id="shVideoRing" translation="[-390,-12]" width="360" height="6" color="0x9DB8FFFF" visible="false" />
+            <Rectangle id="shTitleBox" width="660" height="140" color="0x2E2E2EFF">
+                <Label id="shTitleText" translation="[20,12]" width="620" height="116" wrap="true" maxLines="3" color="0xEBEBEBFF" font="font:MediumBoldSystemFont" />
+            </Rectangle>
+            <Rectangle id="shChannelBox" translation="[0,156]" width="660" height="84" color="0x2E2E2EFF">
+                <Poster id="shAvatar" translation="[10,10]" width="64" height="64" loadDisplayMode="scaleToFit" />
+                <Label id="shAuthorText" translation="[92,22]" width="550" height="40" color="0xEBEBEBFF" font="font:MediumSystemFont" />
+            </Rectangle>
+            <Rectangle id="shSubBox" translation="[0,256]" width="300" height="64" color="0xC4C4C4FF">
+                <Label id="shSubText" width="300" height="64" horizAlign="center" vertAlign="center" color="0x262626FF" font="font:MediumBoldSystemFont" />
+            </Rectangle>
+            <Rectangle id="shBellBox" translation="[316,256]" width="64" height="64" color="0x2E2E2EFF" visible="false">
+                <Poster translation="[12,12]" width="40" height="40" uri="pkg:/images/icons/bell.png" />
+                <Label width="1" height="1" />
+            </Rectangle>
+            <Rectangle id="shLikeBox" translation="[0,336]" width="200" height="64" color="0x2E2E2EFF">
+                <Poster id="shLikeIcon" translation="[76,12]" width="40" height="40" uri="pkg:/images/icons/player/like.png" />
+                <Label width="1" height="1" />
+            </Rectangle>
+            <Rectangle id="shCommentsBox" translation="[216,336]" width="200" height="64" color="0x2E2E2EFF">
+                <Poster translation="[76,12]" width="40" height="40" uri="pkg:/images/icons/player/comments.png" />
+                <Label width="1" height="1" />
+            </Rectangle>
+            <Rectangle id="shMenuBox" translation="[432,336]" width="120" height="64" color="0x2E2E2EFF">
+                <Poster translation="[40,12]" width="40" height="40" uri="pkg:/images/icons/player/settings.png" />
+                <Label width="1" height="1" />
+            </Rectangle>
+        </Group>
+
         <!-- comments side panel: the video shrinks to the left while it is open -->
         <Group id="commentsPanel" visible="false" translation="[680,0]">
             <Rectangle width="600" height="720" color="0x181818F2" />

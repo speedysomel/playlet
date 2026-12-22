@@ -35,6 +35,18 @@ function AddSwitchAppItem() as void
     item.text = "Menu de apps"
     item.icon = "pkg:/images/icons/swap.png"
     content.insertChild(item, 0)
+    ' the Podcasts entry opens the Podcasts app of the channel instead of the YouTube feed
+    for i = 0 to content.getChildCount() - 1
+        child = content.getChild(i)
+        if child.screen = "PodcastsScreen"
+            podcasts = CreateObject("roSGNode", "NavBarItemContent")
+            podcasts.text = "Podcasts"
+            podcasts.icon = child.icon
+            content.removeChildIndex(i)
+            content.insertChild(podcasts, i)
+            exit for
+        end if
+    end for
     if m.top.initialFocus > -1
         m.top.initialFocus = m.top.initialFocus + 1
     end if
@@ -53,7 +65,11 @@ function OnSwitchAppSelected() as void
     else if m.top.initialFocus > -1
         m.itemsList.jumpToItem = m.top.initialFocus
     end if
-    m.appController@.SwitchApp()
+    target = invalid
+    if item.text = "Podcasts"
+        target = "podcast"
+    end if
+    m.appController@.SwitchApp(target)
 end function
 
 function ResizeNavBar() as void

@@ -42,7 +42,9 @@ function OnShortsTick() as void
             if item.type = "video"
                 if item.videoId <> invalid
                     if item.videoId <> ""
-                        nodes.push(item.clone(false))
+                        clone = item.clone(false)
+                        clone.isShort = true
+                        nodes.push(clone)
                     end if
                 end if
             end if

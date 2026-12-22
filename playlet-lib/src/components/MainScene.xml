@@ -26,63 +26,63 @@
                                 isProfile="true" />
                             <NavBarItemContent
                                 screen="SearchScreen"
-                                text="Search"
+                                text="Pesquisar"
                                 icon="pkg:/images/icons/search.png" />
                             <NavBarItemContent
                                 screen="HomeScreen"
-                                text="Home"
+                                text="Início"
                                 icon="pkg:/images/icons/home.png" />
                             <NavBarItemContent
                                 screen="ShortsScreen"
                                 text="Shorts"
                                 icon="pkg:/images/icons/shorts.png" />
                             <NavBarItemContent
-                                screen="SubscriptionsScreen"
-                                text="Inscrições"
-                                icon="pkg:/images/icons/user.png" />
-                            <NavBarItemContent
                                 screen="LibraryScreen"
                                 text="Biblioteca"
                                 icon="pkg:/images/icons/playlist.png" />
+                            <NavBarItemContent
+                                screen="SubscriptionsScreen"
+                                text="Inscrições"
+                                icon="pkg:/images/icons/user.png" />
                             <NavBarItemContent
                                 screen="MusicScreen"
                                 text="Música"
                                 icon="pkg:/images/icons/music.png" />
                             <NavBarItemContent
-                                screen="GamingScreen"
-                                text="Jogos"
-                                icon="pkg:/images/icons/gaming.png" />
-                            <NavBarItemContent
                                 screen="LiveScreen"
                                 text="Ao vivo"
                                 icon="pkg:/images/icons/live.png" />
                             <NavBarItemContent
-                                screen="SportsScreen"
-                                text="Esportes"
-                                icon="pkg:/images/icons/sports.png" />
+                                screen="MoviesScreen"
+                                text="Filmes e TV"
+                                icon="pkg:/images/icons/movies.png" />
+                            <NavBarItemContent
+                                screen="GamingScreen"
+                                text="Jogos"
+                                icon="pkg:/images/icons/gaming.png" />
                             <NavBarItemContent
                                 screen="PodcastsScreen"
                                 text="Podcasts"
                                 icon="pkg:/images/icons/podcasts.png" />
                             <NavBarItemContent
-                                screen="MoviesScreen"
-                                text="Filmes e TV"
-                                icon="pkg:/images/icons/movies.png" />
+                                screen="SettingsScreen"
+                                text="Configurações"
+                                icon="pkg:/images/icons/settings.png" />
+                            <NavBarItemContent
+                                screen="SportsScreen"
+                                text="Esportes"
+                                icon="pkg:/images/icons/sports.png" />
                             <NavBarItemContent
                                 screen="NewsScreen"
                                 text="Notícias"
                                 icon="pkg:/images/icons/news.png" />
                             <NavBarItemContent
                                 screen="BookmarksScreen"
-                                text="Bookmarks"
+                                text="Favoritos"
                                 icon="pkg:/images/icons/star.png" />
                             <NavBarItemContent
-                                screen="SettingsScreen"
-                                text="Settings"
-                                icon="pkg:/images/icons/settings.png" />
-                            <NavBarItemContent
                                 screen="RemoteScreen"
-                                text="Remote"
+                                text="Controle remoto"
                                 icon="pkg:/images/icons/phone.png" />
                             <NavBarItemContent
                                 screen="AppInfoScreen"

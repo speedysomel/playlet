@@ -12,6 +12,7 @@ function Init()
     m.progressRect = m.top.FindNode("progressRect")
     m.badge4k = m.top.FindNode("badge4k")
     m.badgeHdr = m.top.FindNode("badgeHdr")
+    m.badgeY = 164
 end function
 
 function OnContentSet() as void
@@ -21,6 +22,7 @@ function OnContentSet() as void
         return
     end if
 
+    ApplyCardSize()
     m.top.title = content.title
     lines = content.lines
 
@@ -84,9 +86,9 @@ function OnContentSet() as void
     m.badge4k.visible = is4k
     m.badgeHdr.visible = isHdr
     if is4k
-        m.badgeHdr.translation = [48, 164]
+        m.badgeHdr.translation = [48, m.badgeY]
     else
-        m.badgeHdr.translation = [8, 164]
+        m.badgeHdr.translation = [8, m.badgeY]
     end if
 
     m.top.thumbnailUri = content.thumbnail
@@ -137,4 +139,34 @@ function OnPercentDurationWatched() as void
 
     percent = MathUtils.Clamp(m.top.percentDurationWatched, 0, 100) / 100.0
     m.progressRect.scale = [percent, 1]
+end function
+
+' Large cards (home) vs the original 350x196 cards: the row list tells the cell its size
+function ApplyCardSize() as void
+    if m.sized = true
+        return
+    end if
+    w = m.top.width
+    if w < 400
+        return
+    end if
+    m.sized = true
+    h = Int(w * 9 / 16)
+    thumb = m.top.FindNode("thumbnail")
+    thumb.width = w
+    thumb.height = h
+    m.durationRect.translation = [w - 60, h - 34]
+    m.badgeY = h - 32
+    m.badge4k.translation = [8, h - 32]
+    m.badgeHdr.translation = [8, h - 32]
+    m.progressRect.width = w
+    m.progressRect.translation = [0, h - 4]
+    m.top.FindNode("titleLabel").width = w
+    m.top.FindNode("titleLabel").font = m.top.FindNode("bigBoldFont")
+    m.top.FindNode("authorLabel").width = w
+    m.top.FindNode("authorLabel").height = 30
+    m.top.FindNode("viewCountDateLabel").height = 30
+    m.top.FindNode("authorLabel").font = m.top.FindNode("bigFont")
+    m.top.FindNode("viewCountDateLabel").width = w
+    m.top.FindNode("viewCountDateLabel").font = m.top.FindNode("bigFont")
 end function

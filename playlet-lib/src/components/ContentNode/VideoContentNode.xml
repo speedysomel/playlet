@@ -2,6 +2,7 @@
     <interface>
         <field id="is4k" type="boolean" />
         <field id="isHdr" type="boolean" />
+        <field id="isShort" type="boolean" />
         <field id="type" type="string" value="video" />
         <!-- index in a playlist -->
         <field id="index" type="integer" value="-1" />

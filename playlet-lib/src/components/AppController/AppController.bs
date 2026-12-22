@@ -176,9 +176,13 @@ function CanSwitchApp() as boolean
     return m.top.getScene().hasField("switchApp")
 end function
 
-function SwitchApp(_unused as dynamic) as void
+function SwitchApp(target as dynamic) as void
     if not CanSwitchApp()
         return
+    end if
+    m.top.getScene().switchTarget = ""
+    if target = "podcast"
+        m.top.getScene().switchTarget = "podcast"
     end if
     m.top.videoQueue.closePlayer = true
     m.top.getScene().switchApp = true

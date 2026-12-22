@@ -2,6 +2,8 @@
     <interface>
         <field id="itemContent" type="node" onChange="OnContentSet" />
         <field id="type" type="string" value="video" />
+        <field id="width" type="float" />
+        <field id="height" type="float" />
         <field id="title" type="string" alias="titleLabel.text" />
         <field id="author" type="string" alias="authorLabel.text" />
         <field id="viewCountDate" type="string" alias="viewCountDateLabel.text" />
@@ -12,6 +14,8 @@
     </interface>
     <children>
         <Font id="smallestSystemFont" uri="font:SystemFontFile" size="18" />
+        <Font id="bigFont" uri="font:SystemFontFile" size="22" />
+        <Font id="bigBoldFont" uri="font:MediumSystemFontFile" size="24" />
         <Font id="smallestBoldSystemFont" uri="font:MediumSystemFontFile" size="18" />
 
         <LayoutGroup
