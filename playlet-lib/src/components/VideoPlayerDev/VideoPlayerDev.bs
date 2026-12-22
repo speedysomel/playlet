@@ -2968,16 +2968,16 @@ function ExitShortsMode() as void
 end function
 
 function SetShortsBox(id as string, focused as boolean) as void
-    box = m.top.findNode(id)
-    if box = invalid
+    card = m.top.findNode(id)
+    if card = invalid
         return
     end if
     if focused
-        box.color = "0x5468D4FF"
+        card.color = "0x5468D4FF"
     else
-        box.color = "0x2E2E2EFF"
+        card.color = "0x2E2E2EFF"
     end if
-    label = box.getChild(box.getChildCount() - 1)
+    label = card.getChild(card.getChildCount() - 1)
     if label <> invalid and label.subtype() = "Label"
         if focused
             label.color = "0xF2F2F2FF"
