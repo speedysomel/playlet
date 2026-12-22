@@ -2980,7 +2980,7 @@ function SetShortsBox(id as string, focused as boolean) as void
     label = card.getChild(card.getChildCount() - 1)
     if label <> invalid and label.subtype() = "Label"
         if focused
-            label.color = "#F2F2F2FF"
+            label.color = "#EBEBEBFF"
         else
             label.color = "#EBEBEBFF"
         end if
@@ -3014,7 +3014,7 @@ function RefreshShortsPanel() as void
         bellBox.visible = false
         if f = 3
             subBox.color = "#5468D4FF"
-            subLabel.color = "#F2F2F2FF"
+            subLabel.color = "#EBEBEBFF"
         else
             subBox.color = "#C4C4C4FF"
             subLabel.color = "#262626FF"
