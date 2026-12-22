@@ -3,31 +3,25 @@ function Init()
     m.top.shelfBrowseId = "shorts"
     m.top.feedFile = "libpkg:/config/shorts_layout.yaml"
 
-    ' like YouTube: opening the tab starts the first Short at once (vertical player), Next / Previous swipe
-    m.shortsArmed = false
-    m.shortsTries = 0
+    ' like YouTube: opening the tab starts the first Short at once (vertical player), Next / Previous swipe.
+    ' A timer always runs and checks whether the tab is showing and its feed has loaded.
+    m.shortsPlayed = false
     m.shortsTimer = CreateObject("roSGNode", "Timer")
     m.shortsTimer.duration = 1
     m.shortsTimer.repeat = true
     m.shortsTimer.observeField("fire", FuncName(OnShortsTick))
-    m.top.observeField("visible", FuncName(OnShortsVisible))
-end function
-
-function OnShortsVisible() as void
-    if m.top.visible
-        m.shortsArmed = true
-        m.shortsTries = 0
-        m.shortsTimer.control = "start"
-    else
-        m.shortsArmed = false
-        m.shortsTimer.control = "stop"
-    end if
+    m.shortsTimer.control = "start"
 end function
 
 function OnShortsTick() as void
-    m.shortsTries += 1
-    if not m.shortsArmed or m.shortsTries > 40
-        m.shortsTimer.control = "stop"
+    if not m.top.visible
+        m.shortsPlayed = false
+        return
+    end if
+    if m.shortsPlayed
+        return
+    end if
+    if m.rowList = invalid
         return
     end if
     content = m.rowList.content
@@ -39,13 +33,11 @@ function OnShortsTick() as void
         row = content.getChild(r)
         for v = 0 to row.getChildCount() - 1
             item = row.getChild(v)
-            if item.type = "video"
-                if item.videoId <> invalid
-                    if item.videoId <> ""
-                        clone = item.clone(false)
-                        clone.isShort = true
-                        nodes.push(clone)
-                    end if
+            if item.videoId <> invalid
+                if item.videoId <> ""
+                    clone = item.clone(false)
+                    clone.isShort = true
+                    nodes.push(clone)
                 end if
             end if
         end for
@@ -53,12 +45,11 @@ function OnShortsTick() as void
     if nodes.Count() = 0
         return
     end if
-    m.shortsArmed = false
-    m.shortsTimer.control = "stop"
     queue = m.rowList.videoQueue
     if queue = invalid
         return
     end if
+    m.shortsPlayed = true
     queue.setQueueAndIndex = { videoNodes: nodes, index: 0 }
     queue.play = true
 end function

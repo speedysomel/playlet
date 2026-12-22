@@ -2,7 +2,7 @@
     <interface>
         <field id="itemContent" type="node" onChange="OnContentSet" />
         <field id="type" type="string" value="video" />
-        <field id="width" type="float" />
+        <field id="width" type="float" onChange="ApplyCardSize" />
         <field id="height" type="float" />
         <field id="title" type="string" alias="titleLabel.text" />
         <field id="author" type="string" alias="authorLabel.text" />

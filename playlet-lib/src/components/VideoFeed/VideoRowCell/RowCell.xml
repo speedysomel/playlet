@@ -3,6 +3,8 @@
         <field id="type" type="string" />
         <field id="itemContent" type="node" onChange="OnContentSet" />
         <field id="index" type="integer" />
+        <field id="width" type="float" alias="VideoRowCell.width" />
+        <field id="height" type="float" alias="VideoRowCell.height" />
 
         <field id="videoRowCellVisible" type="boolean" alias="VideoRowCell.visible" />
         <field id="playlistRowCellVisible" type="boolean" alias="PlaylistRowCell.visible" />
