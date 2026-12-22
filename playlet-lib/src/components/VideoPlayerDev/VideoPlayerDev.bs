@@ -970,19 +970,17 @@ function RenderLiveChat() as void
     end if
     for slot = 0 to 4
         card = m.liveChat.findNode("lc" + slot.ToStr())
-        if card = invalid
-            continue for
-        end if
         k = slot - (5 - shown)
-        if k < 0
-            card.visible = false
-        else
-            message = m.liveMessages[total - shown + k]
-            card.findNode("lcAuthor").text = ValidString(message.author)
-            card.findNode("lcText").text = ValidString(message.text)
-            avatar = card.findNode("lcAvatar")
-            avatar.uri = ValidString(message.avatar)
-            card.visible = true
+        if card <> invalid
+            if k < 0
+                card.visible = false
+            else
+                message = m.liveMessages[total - shown + k]
+                card.findNode("lcAuthor").text = ValidString(message.author)
+                card.findNode("lcText").text = ValidString(message.text)
+                card.findNode("lcAvatar").uri = ValidString(message.avatar)
+                card.visible = true
+            end if
         end if
     end for
 end function
