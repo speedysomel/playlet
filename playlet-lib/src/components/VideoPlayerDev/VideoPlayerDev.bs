@@ -2973,16 +2973,16 @@ function SetShortsBox(id as string, focused as boolean) as void
         return
     end if
     if focused
-        card.color = "0x5468D4FF"
+        card.color = "#5468D4FF"
     else
-        card.color = "0x2E2E2EFF"
+        card.color = "#2E2E2EFF"
     end if
     label = card.getChild(card.getChildCount() - 1)
     if label <> invalid and label.subtype() = "Label"
         if focused
-            label.color = "0xF2F2F2FF"
+            label.color = "#F2F2F2FF"
         else
-            label.color = "0xEBEBEBFF"
+            label.color = "#EBEBEBFF"
         end if
     end if
 end function
@@ -3005,25 +3005,25 @@ function RefreshShortsPanel() as void
     bellBox = m.top.findNode("shBellBox")
     if subscribed
         subLabel.text = "Inscrito"
-        subBox.color = "0x2E2E2EFF"
-        subLabel.color = "0xEBEBEBFF"
+        subBox.color = "#2E2E2EFF"
+        subLabel.color = "#EBEBEBFF"
         bellBox.visible = true
         SetShortsBox("shBellBox", f = 7)
     else
         subLabel.text = "Inscrever-se"
         bellBox.visible = false
         if f = 3
-            subBox.color = "0x5468D4FF"
-            subLabel.color = "0xF2F2F2FF"
+            subBox.color = "#5468D4FF"
+            subLabel.color = "#F2F2F2FF"
         else
-            subBox.color = "0xC4C4C4FF"
-            subLabel.color = "0x262626FF"
+            subBox.color = "#C4C4C4FF"
+            subLabel.color = "#262626FF"
         end if
     end if
     if subscribed
-        subLabel.color = "0xEBEBEBFF"
+        subLabel.color = "#EBEBEBFF"
         if f = 3
-            subBox.color = "0x5468D4FF"
+            subBox.color = "#5468D4FF"
         end if
     end if
     likeIcon = m.top.findNode("shLikeIcon")
