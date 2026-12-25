@@ -597,10 +597,10 @@ sub FollowLyrics()
     if not m.lrcSynced
         return
     end if
-    pos = m.video.position
+    posi = m.video.position
     cur = -1
     for k = 0 to m.lrcTimes.Count() - 1
-        if m.lrcTimes[k] <= pos + 0.2
+        if m.lrcTimes[k] <= posi + 0.2
             cur = k
         else
             exit for
@@ -641,19 +641,19 @@ sub OnTick()
         end if
     end if
     dur = m.video.duration
-    pos = m.video.position
+    posi = m.video.position
     if dur = invalid
         dur = 0
     end if
     if dur > 0
         m.durLabel.text = FmtTime(dur)
-        w = Int(650 * pos / dur)
+        w = Int(650 * posi / dur)
         if w > 650
             w = 650
         end if
         m.barFill.width = w
     end if
-    m.posLabel.text = FmtTime(pos)
+    m.posLabel.text = FmtTime(posi)
     FollowLyrics()
     UpdateIcons()
     ' status text
@@ -736,7 +736,7 @@ sub Publish()
         idx: m.index
         id: curId
         st: st
-        pos: m.video.position
+        posi: m.video.position
         dur: dur
         shuf: m.shuffle
         rep: m.repeatMode
