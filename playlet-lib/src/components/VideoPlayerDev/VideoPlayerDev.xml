@@ -174,6 +174,12 @@
             </ScrollableText>
         </Group>
 
+        <!-- next video countdown -->
+        <Group id="nextUp" visible="false" translation="[700,590]">
+            <Rectangle width="540" height="56" color="#1A1A1AD0" />
+            <Label id="nextUpText" translation="[16,12]" width="510" color="#EBEBEBFF" font="font:SmallBoldSystemFont" />
+        </Group>
+
         <!-- live chat pop-up, lower right, newest at the bottom -->
         <Group id="liveChat" translation="[860,250]" visible="false">
             <Group id="lc0" translation="[0,0]" visible="false">

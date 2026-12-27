@@ -488,6 +488,12 @@ end function
 ' Key router — route intent, hold no behavior.
 '===============================================================================
 function OnKeyEvent(key as string, press as boolean) as boolean
+    if m.counting = true
+        if press
+            StopNextCountdown()
+        end if
+        return true
+    end if
     ' the open settings panel takes every key the list did not use
     if m.settingsPage <> ""
         if press and (key = RemoteKeys.Back or key = RemoteKeys.Left)
@@ -2440,6 +2446,7 @@ function StartVideoContentJob(videoContentNode as object)
     end if
 
     m.top.content = videoContentNode
+    StopNextCountdown()
     ApplyShortsMode()
     StopLiveChat()
     if ValidBool(videoContentNode.liveNow)
@@ -2752,9 +2759,10 @@ function OnPlaybackFinished() as void
     end if
     m.playbackTelemetry.OnFinished()
     LogDebug("playback finished -> PlayNext or close")
-    if not VideoQueueUtils.PlayNext(m.videoQueue, m.invidious, m.preferences)
-        ClosePlayer()
+    if StartNextCountdown()
+        return
     end if
+    FinishNow()
 end function
 
 '-------------------------------------------------------------------------------
@@ -3127,4 +3135,62 @@ function ShortNotInterested() as void
     section.Flush()
     CloseSettings()
     m.videoQueue.next = true
+end function
+
+'===============================================================================
+' Next-video countdown after a video ends (autoplay): 5 s, any key cancels
+'===============================================================================
+function FinishNow() as void
+    if not VideoQueueUtils.PlayNext(m.videoQueue, m.invidious, m.preferences)
+        ClosePlayer()
+    end if
+end function
+
+function StartNextCountdown() as boolean
+    if m.shortsMode = true
+        return false
+    end if
+    if m.preferences["playback.autoplay"] <> true
+        return false
+    end if
+    card = m.top.findNode("nextUp")
+    if card = invalid
+        return false
+    end if
+    if m.nextTimer = invalid
+        m.nextTimer = CreateObject("roSGNode", "Timer")
+        m.nextTimer.duration = 1
+        m.nextTimer.repeat = true
+        m.nextTimer.observeField("fire", FuncName(OnNextTick))
+    end if
+    m.countLeft = 5
+    m.counting = true
+    m.top.findNode("nextUpText").text = "Próximo vídeo em 5 s  -  qualquer tecla cancela"
+    card.visible = true
+    m.nextTimer.control = "start"
+    return true
+end function
+
+function StopNextCountdown() as void
+    m.counting = false
+    if m.nextTimer <> invalid
+        m.nextTimer.control = "stop"
+    end if
+    card = m.top.findNode("nextUp")
+    if card <> invalid
+        card.visible = false
+    end if
+end function
+
+function OnNextTick() as void
+    if m.counting <> true
+        return
+    end if
+    m.countLeft = m.countLeft - 1
+    if m.countLeft <= 0
+        StopNextCountdown()
+        FinishNow()
+    else
+        m.top.findNode("nextUpText").text = "Próximo vídeo em " + m.countLeft.ToStr() + " s  -  qualquer tecla cancela"
+    end if
 end function
