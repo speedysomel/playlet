@@ -19,6 +19,12 @@
                 anchor="[0,0.5]"
                 padding="[30,30]"
                 text="Filters" />
+            <ButtonEx
+                id="clearButton"
+                translation="[380,64]"
+                anchor="[0,0.5]"
+                padding="[30,30]"
+                text="Limpar" />
 
             <SearchKeyboard
                 id="keyboard"

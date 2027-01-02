@@ -37,7 +37,7 @@
         <Group translation="[68,479]">
             <VideoPlayerButton id="ChannelButton" backgroundColor="0xFFFFFF30" iconUri="pkg:/images/icons/player/channel.png" />
             <MaskGroup translation="[4,4]" maskUri="pkg:/images/icons/player/white-circle.png" maskSize="[34,34]">
-                <Poster id="channelThumbPoster" width="34" height="34" loadDisplayMode="scaleToFill" loadWidth="68" loadHeight="68" />
+                <Poster id="channelThumbPoster" />
             </MaskGroup>
         </Group>
         <Group translation="[120,479]">

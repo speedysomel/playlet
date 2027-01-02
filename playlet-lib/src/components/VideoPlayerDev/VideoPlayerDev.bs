@@ -1650,10 +1650,22 @@ end function
 ' Shrink the player and open the channel of the current video behind it.
 function OpenCurrentChannel() as void
     content = m.top.content
-    if content = invalid or StringUtils.IsNullOrEmpty(content.authorId)
+    if content = invalid
         return
     end if
-    channel = InvidiousContent.ToChannelContentNode(invalid, { authorId: content.authorId })
+    authorId = ValidString(content.authorId)
+    if authorId = ""
+        metadata = ValidAssociativeArray(content.metadata)
+        authorId = ValidString(metadata.authorId)
+    end if
+    if authorId = ""
+        authorId = ValidString(m.buttonRow.avatarFor)
+    end if
+    if authorId = ""
+        DialogUtils.ShowDialogEx({ title: "Canal", message: "Não foi possível identificar o canal deste vídeo." })
+        return
+    end if
+    channel = InvidiousContent.ToChannelContentNode(invalid, { authorId: authorId })
     MinimizeReset()
     VideoQueueUtils.ToggleVideoPictureInPicture(m.videoQueue)
     ChannelUtils.Open(channel, m.top.appController)

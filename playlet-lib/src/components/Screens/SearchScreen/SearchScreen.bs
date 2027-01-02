@@ -21,6 +21,8 @@ function Init()
     m.scrollAnimationInterpolator = m.top.FindNode("scrollAnimationInterpolator")
     m.suggestions = m.top.FindNode("suggestions")
     m.filtersButton = m.top.FindNode("filtersButton")
+    m.clearButton = m.top.FindNode("clearButton")
+    m.typedText = ""
 
     m.rowList.screen = m.top
 
@@ -46,6 +48,7 @@ function OnNodeReady()
     m.suggestions.ObserveField("buttonFocused", FuncName(OnSearchButtonFocused))
     m.suggestions.ObserveField("buttonSelected", FuncName(OnSearchButtonSelected))
     m.filtersButton.ObserveField("buttonSelected", FuncName(OnFiltersButtonSelected))
+    m.clearButton.ObserveField("buttonSelected", FuncName(OnClearButtonSelected))
 
     m.top.ObserveField("visible", FuncName(OnVisibilityChange))
     m.rowlist.ObserveFieldScoped("onError", FuncName(OnSearchError))
@@ -54,7 +57,10 @@ function OnNodeReady()
         ScrollUp()
     end function)
     SetNavigation(m.suggestions, RemoteKeys.Right, m.keyboard)
-    SetNavigation(m.filtersButton, RemoteKeys.Right, m.keyboard)
+    SetNavigation(m.filtersButton, RemoteKeys.Right, m.clearButton)
+    SetNavigation(m.clearButton, RemoteKeys.Right, m.keyboard)
+    SetNavigation(m.clearButton, RemoteKeys.Left, m.filtersButton)
+    SetNavigation(m.clearButton, RemoteKeys.Down, m.suggestions)
     SetNavigation(m.keyboard, RemoteKeys.Left, m.suggestions)
     SetNavigation(m.suggestions, RemoteKeys.Left, m.navBar)
     SetNavigation(m.filtersButton, RemoteKeys.Left, m.navBar)
@@ -73,7 +79,7 @@ function OnNodeReady()
     end function)
 
     SetNavigation(m.suggestions, RemoteKeys.Up, m.filtersButton)
-    SetNavigation(m.keyboard, RemoteKeys.Up, m.filtersButton)
+    SetNavigation(m.keyboard, RemoteKeys.Up, m.clearButton)
 
     m.currentNavigtionNode = m.suggestions
     ' Trigger suggestions
@@ -98,6 +104,9 @@ function OnTextChange() as void
     if m.suggestions.isInFocusChain()
         return
     end if
+
+    ' what the person typed, so that browsing the suggestions doesn't replace it
+    m.typedText = m.keyboard.text
 
     if m.searchSuggestionsJob <> invalid
         m.searchSuggestionsJob.cancel = true
@@ -156,6 +165,12 @@ function OnFiltersButtonSelected()
     m.appController@.PushScreen(searchFilters)
     searchFilters.searchScreen = m.top
     searchFilters@.BindNode()
+end function
+
+function OnClearButtonSelected() as void
+    m.typedText = ""
+    m.keyboard.text = ""
+    OnTextChange()
 end function
 
 function OnSearchButtonSelected()
@@ -276,6 +291,7 @@ function OnVisibilityChange()
 end function
 
 function ClearSearch()
+    m.typedText = ""
     m.keyboard.text = ""
     m.rowlist.feeds = invalid
     m.rowlist.focusable = false
@@ -323,6 +339,10 @@ function OnKeyEvent(key as string, press as boolean) as boolean
             OnSearchButtonFocused()
         end if
         if m.currentNavigtionNode.isSameNode(m.keyboard)
+            ' Back from the suggestions: the typed text returns, instead of the suggestion that was shown
+            if m.keyboard.text <> m.typedText
+                m.keyboard.text = m.typedText
+            end if
             ' First section, grid, row and key
             m.keyboard.keyGrid.jumpToKey = [0, 0, 0, 0]
         end if
